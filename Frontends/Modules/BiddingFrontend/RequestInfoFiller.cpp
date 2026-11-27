@@ -708,7 +708,8 @@ namespace AdServer::Bidding
     void
     fill_openrtb_geo_(RequestInfo& request_info, const JsonProcessingContext& context)
     {
-      // OpenRTB device.geo is GeoStats input; selection geo is filled by IP.
+      // OpenRTB device.geo feeds GeoStats and poadgeop* keywords; civil geo
+      // for selection remains IP-based.
       if (!context.ssp_country.empty())
       {
         request_info.ssp_geo_country.assign(context.ssp_country.data(), context.ssp_country.size());
@@ -2114,6 +2115,11 @@ namespace AdServer::Bidding
     }
 
     fill_openrtb_geo_(request_info, context);
+
+    if (request_info.ssp_latitude && request_info.ssp_longitude)
+    {
+      kw_fmt.add_geo(*request_info.ssp_latitude, *request_info.ssp_longitude);
+    }
 
     if (!request_info.peer_ip.empty() &&
       accept_external_keyword<OpenRtbKeywordFormatter>(

@@ -446,11 +446,14 @@ class ClickhouseCsvUploader(object) :
     self.clickhouse_conn = config.clickhouse_conn
     self.create_table_query = create_table_query
     self.adapter_accepts_date = adapter_accepts_date
+    # Resolve adapters next to this script. Uploader cwd is bin/, but PATH from
+    # cmgr/systemd has no "." / server bin, so a bare script name is not found.
+    adapter_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), adapter_script)
     # Adapters emit a header row; CSVWithNames maps by name so new optional
     # columns (page_keywords, expected_post_actions) and omitted ones
     # (e.g. click_timestamp on RImpression) stay aligned with the table.
     self.command_line_templ = jinja2.Template(
-      adapter_script +
+      shlex.quote(adapter_path) +
       "{% if adapter_date %} --date {{ adapter_date }}{% endif %} " +
       "{{ process_files|join(' ') }} | clickhouse-client {{clickhouse_conn}} " +
       '--query="INSERT INTO ' + target_table + ' FORMAT CSVWithNames"')

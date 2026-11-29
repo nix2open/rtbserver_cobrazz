@@ -186,6 +186,7 @@ class ClickhouseAdapterTest(unittest.TestCase):
     })
     self.assertIn('FORMAT CSVWithNames', command)
     self.assertNotIn('FORMAT CSV"', command)
+    self.assertIn('RImpressionClickhouseAdapter.py', command)
 
   def test_rpostclick_adapter(self):
     landing_timestamp = '2026-09-11 12:34:56'

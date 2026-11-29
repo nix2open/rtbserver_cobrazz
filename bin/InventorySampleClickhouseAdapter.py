@@ -1,6 +1,8 @@
 #!/usr/bin/python3.12
 """CSV adapter: InventorySample FE log → inventory_events_sample."""
 
+from __future__ import annotations
+
 import csv
 import sys
 

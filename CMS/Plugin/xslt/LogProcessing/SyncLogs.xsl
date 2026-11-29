@@ -1330,7 +1330,7 @@
             </cfg:files>
             <cfg:files>
               <xsl:attribute name="source">RequestInfoManager/Out/BidCostStat/BidCost_*.csv</xsl:attribute>
-              <xsl:attribute name="destination"><![CDATA[/]]>BidCostStat</xsl:attribute>
+              <xsl:attribute name="destination"><![CDATA[/]]>BidCost</xsl:attribute>
             </cfg:files>
             <cfg:hosts destination="-non-used-hostname">
               <xsl:attribute name="source"><xsl:value-of select="$request-info-manager-hosts"/></xsl:attribute>

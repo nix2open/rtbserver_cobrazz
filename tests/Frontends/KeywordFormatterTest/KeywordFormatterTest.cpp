@@ -40,6 +40,34 @@ namespace
       throw std::runtime_error("Repeated keyword serialization changed numeric values");
     }
   }
+
+  template<typename StringType>
+  void check_geo_keywords()
+  {
+    AdServer::Bidding::BasicKeywordFormatter<StringType> formatter("otm");
+    const AdServer::CampaignSvcs::CoordDecimal lat("48.8566");
+    const AdServer::CampaignSvcs::CoordDecimal lon("44.8");
+    formatter.add_geo(lat, lon);
+    overwrite_stack();
+
+    const std::string expected =
+      "poadgeopp1x48d8x44d8\n"
+      "poadgeopp2x48d85x44d80\n"
+      "poadgeopp3x48d856x44d800";
+    std::string actual;
+    formatter.assign_to(actual);
+    if (actual != expected)
+    {
+      throw std::runtime_error(
+        std::string("Unexpected geo keywords: ") + actual);
+    }
+
+    const auto p1 = formatter.make_geo_keyword(lat, lon, 1);
+    if (std::string(p1.data(), p1.size()) != "poadgeopp1x48d8x44d8")
+    {
+      throw std::runtime_error("Unexpected p1 geo keyword");
+    }
+  }
 }
 
 int main()
@@ -48,6 +76,8 @@ int main()
   {
     check_numeric_lifetime<std::string>();
     check_numeric_lifetime<Generics::MonoString>();
+    check_geo_keywords<std::string>();
+    check_geo_keywords<Generics::MonoString>();
     std::cout << "KeywordFormatterTest: OK" << std::endl;
     return 0;
   }

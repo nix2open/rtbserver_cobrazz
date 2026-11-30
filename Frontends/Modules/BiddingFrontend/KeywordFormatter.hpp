@@ -11,6 +11,7 @@
 #include <String/StringManip.hpp>
 #include <String/UTF8Handler.hpp>
 
+#include <CampaignSvcs/CampaignCommons/CampaignTypes.hpp>
 #include <Generics/MonoAllocator.hpp>
 
 namespace AdServer::Bidding::MatchKeywords
@@ -39,6 +40,7 @@ namespace AdServer::Bidding::MatchKeywords
   inline constexpr std::string_view FULL_COPPA = "rtbcoppa";
   inline constexpr std::string_view FULL_INSTL = "rtbinstl";
   inline constexpr std::string_view VIEWABILITY = "viewability";
+  inline constexpr std::string_view GEO_PREFIX = "poadgeop";
 };
 
 namespace AdServer::Bidding
@@ -301,6 +303,28 @@ namespace AdServer::Bidding
       add_ip(std::string_view(addr.data(), addr.size()));
     }
 
+    // Emit poadgeopp{N}x{lat}x{lon} keywords for precision 1..3 (dot -> 'd').
+    void
+    add_geo(
+      const AdServer::CampaignSvcs::CoordDecimal& latitude,
+      const AdServer::CampaignSvcs::CoordDecimal& longitude)
+    {
+      static constexpr unsigned long PRECISIONS[] = {1, 2, 3};
+      for (const unsigned long precision : PRECISIONS)
+      {
+        add_keyword_owned(make_geo_keyword_(latitude, longitude, precision));
+      }
+    }
+
+    StringType
+    make_geo_keyword(
+      const AdServer::CampaignSvcs::CoordDecimal& latitude,
+      const AdServer::CampaignSvcs::CoordDecimal& longitude,
+      unsigned long precision) const
+    {
+      return make_geo_keyword_(latitude, longitude, precision);
+    }
+
     template <typename ValueType>
     void
     add_dict_keyword(
@@ -473,6 +497,68 @@ namespace AdServer::Bidding
     }
 
   protected:
+    StringType
+    norm_coord_(
+      const AdServer::CampaignSvcs::CoordDecimal& coord,
+      unsigned long precision) const
+    {
+      AdServer::CampaignSvcs::CoordDecimal coord_floor = coord;
+      coord_floor.floor(static_cast<int>(precision));
+      std::string coord_str = coord_floor.str();
+
+      const std::size_t dot_pos = coord_str.find('.');
+      if (dot_pos != std::string::npos)
+      {
+        const int fraction_len =
+          static_cast<int>(coord_str.size() - dot_pos - 1);
+        const int addition_size = static_cast<int>(precision) - fraction_len;
+        if (addition_size > 0)
+        {
+          coord_str.append(static_cast<std::size_t>(addition_size), '0');
+        }
+      }
+      else if (precision > 0)
+      {
+        coord_str += '.';
+        coord_str.append(precision, '0');
+      }
+
+      const std::size_t replace_pos = coord_str.find('.');
+      if (replace_pos != std::string::npos)
+      {
+        coord_str[replace_pos] = 'd';
+      }
+
+      return make_string_(
+        std::string_view(coord_str.data(), coord_str.size()), arena_.get());
+    }
+
+    StringType
+    make_geo_keyword_(
+      const AdServer::CampaignSvcs::CoordDecimal& latitude,
+      const AdServer::CampaignSvcs::CoordDecimal& longitude,
+      unsigned long precision) const
+    {
+      const StringType lat_part = norm_coord_(latitude, precision);
+      const StringType lon_part = norm_coord_(longitude, precision);
+
+      char precision_buf[16];
+      precision_buf[0] = 'p';
+      const std::size_t precision_len = 1 + String::StringManip::int_to_str(
+        precision, precision_buf + 1, sizeof(precision_buf) - 1);
+
+      StringType keyword = make_string_(MatchKeywords::GEO_PREFIX, arena_.get());
+      keyword.reserve(
+        MatchKeywords::GEO_PREFIX.size() + precision_len + 1 +
+        lat_part.size() + 1 + lon_part.size());
+      keyword.append(precision_buf, precision_len);
+      keyword += 'x';
+      keyword.append(lat_part.data(), lat_part.size());
+      keyword += 'x';
+      keyword.append(lon_part.data(), lon_part.size());
+      return keyword;
+    }
+
     void
     add_(
       std::string_view param_name,

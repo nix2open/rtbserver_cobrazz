@@ -73,7 +73,7 @@ namespace AdServer::Bidding
     }
 
     std::string
-    inventory_out_dir_(const std::string& log_root)
+    make_inventory_out_dir_(const std::string& log_root)
     {
       return replace_log_leaf_(log_root, "/InventorySample.ram", "/InventorySample");
     }
@@ -225,7 +225,7 @@ namespace AdServer::Bidding
       GeoSavePolicy(),
       geo_shards);
 
-    inventory_out_dir_ = inventory_out_dir_(log_root);
+    inventory_out_dir_ = make_inventory_out_dir_(log_root);
     mkdir_p_(inventory_out_dir_);
     inventory_logger_ = new InventoryLogHolder(
       AdServer::LogProcessing::LogFlushTraits(geo_period, inventory_out_dir_.c_str()),

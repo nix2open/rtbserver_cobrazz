@@ -645,6 +645,47 @@ namespace AdServer::CampaignSvcs
   {
     static const char* FUN = "CampaignManagerCore::CampaignManagerCore()";
 
+    cpc_buying_ = CPCBuyingConfig::defaults();
+    if (campaign_manager_config_.CPCBuying().present())
+    {
+      const auto& cpc_cfg = *campaign_manager_config_.CPCBuying();
+      cpc_buying_.enable_cpc_arbitrage_guard = cpc_cfg.enable_cpc_arbitrage_guard();
+      cpc_buying_.enable_target_cpc_controller =
+        cpc_cfg.enable_target_cpc_controller();
+      cpc_buying_.ctr_safety_factor =
+        RevenueDecimal(cpc_cfg.ctr_safety_factor());
+      cpc_buying_.min_arbitrage_margin =
+        RevenueDecimal(cpc_cfg.min_arbitrage_margin());
+      {
+        const std::string mode = cpc_cfg.cpc_bid_cap_mode();
+        cpc_buying_.cpc_bid_cap_mode =
+          (mode == "cap" || mode == "CAP") ?
+            CPCBuyingConfig::BidCapMode::CAP :
+            CPCBuyingConfig::BidCapMode::REJECT;
+      }
+      cpc_buying_.cpc_use_bidcost_low = cpc_cfg.cpc_use_bidcost_low();
+      if (cpc_cfg.cpc_max_cpm_bid().present())
+      {
+        cpc_buying_.cpc_max_cpm_bid =
+          RevenueDecimal(*cpc_cfg.cpc_max_cpm_bid());
+      }
+      cpc_buying_.cpc_expected_spend_reserve =
+        cpc_cfg.cpc_expected_spend_reserve();
+      cpc_buying_.cpc_reserve_ttl_sec = cpc_cfg.cpc_reserve_ttl_sec();
+      cpc_buying_.cpc_ecpc_band = RevenueDecimal(cpc_cfg.cpc_ecpc_band());
+      cpc_buying_.cpc_controller_k_min =
+        RevenueDecimal(cpc_cfg.cpc_controller_k_min());
+      cpc_buying_.cpc_controller_k_max =
+        RevenueDecimal(cpc_cfg.cpc_controller_k_max());
+      cpc_buying_.cpc_catchup_factor =
+        RevenueDecimal(cpc_cfg.cpc_catchup_factor());
+      cpc_buying_.cpc_explore_budget_share =
+        RevenueDecimal(cpc_cfg.cpc_explore_budget_share());
+      cpc_buying_.cpc_controller_min_clicks =
+        cpc_cfg.cpc_controller_min_clicks();
+      cpc_buying_.cpc_kill_band = RevenueDecimal(cpc_cfg.cpc_kill_band());
+    }
+
     if (callback == 0 || logger == 0)
     {
       Stream::Error ostr;
@@ -2120,11 +2161,18 @@ namespace AdServer::CampaignSvcs
 
     Commons::Optional<BidCostProvider::RequestParams> bid_request_params;
 
+    const bool cpc_bidcost_low =
+      cpc_buying_.target_cpc_active() && cpc_buying_.cpc_use_bidcost_low;
+
     for (CampaignSelectionDataList::const_iterator it = selected_campaigns.begin();
       it != selected_campaigns.end();
       ++it)
     {
-      if (it->campaign->ccg_rate_type == CR_MAXBID)
+      const bool use_low_cell =
+        it->campaign->ccg_rate_type == CR_MAXBID ||
+        (cpc_bidcost_low && it->campaign->ccg_rate_type == CR_CPC);
+
+      if (use_low_cell)
       {
         ConstBidCostProvider_var bid_cost_provider = bid_cost_provider_.get();
         if (bid_cost_provider)
@@ -2518,9 +2566,35 @@ namespace AdServer::CampaignSvcs
             }
             else
             {
-              if (it->campaign->ccg_rate_type == CR_MAXBID)
+              if (it->campaign->ccg_rate_type == CR_MAXBID ||
+                (cpc_buying_.target_cpc_active() &&
+                  cpc_buying_.cpc_use_bidcost_low &&
+                  it->campaign->ccg_rate_type == CR_CPC))
               {
-                it->ecpm_bid = slot_low_predicted_pub_ecpm_system;
+                RevenueDecimal bid = slot_low_predicted_pub_ecpm_system;
+                if (cpc_buying_.target_cpc_active() &&
+                  it->campaign->ccg_rate_type == CR_CPC &&
+                  cpc_buying_.enable_cpc_arbitrage_guard)
+                {
+                  // Cap outbound by max affordable from adapt_cost net × ctr_safe.
+                  const RevenueDecimal ctr_safe = CPCBuying::safe_ctr(
+                    it->ctr != RevenueDecimal::ZERO ?
+                      it->ctr : it->campaign->ctr,
+                    cpc_buying_.ctr_safety_factor);
+                  const RevenueDecimal exp_adv_net =
+                    CPCBuying::expected_adv_net_per_imp(
+                      it->campaign->click_sys_revenue, ctr_safe);
+                  const RevenueDecimal max_aff = CPCBuying::max_affordable_ecpm(
+                    exp_adv_net,
+                    cpc_buying_.min_arbitrage_margin,
+                    tag->cost_coef);
+                  bid = std::min(bid, max_aff);
+                  if (cpc_buying_.cpc_max_cpm_bid.has_value())
+                  {
+                    bid = std::min(bid, *cpc_buying_.cpc_max_cpm_bid);
+                  }
+                }
+                it->ecpm_bid = bid;
               }
               else
               {
@@ -3275,7 +3349,8 @@ namespace AdServer::CampaignSvcs
       ctr_provider_.get(),
       vtr_provider_.get(),
       conv_rate_provider_.get(),
-      request_params.resource());
+      request_params.resource(),
+      cpc_buying_);
     CampaignSelectParams_var campaign_select_params_ptr(new CampaignSelectParams(
       request_params.profiling_available,
       full_freq_caps,

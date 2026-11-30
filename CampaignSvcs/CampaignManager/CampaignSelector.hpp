@@ -6,6 +6,8 @@
 #include <Commons/Containers.hpp>
 #include <Generics/MonoAllocator.hpp>
 
+#include <CampaignSvcs/CampaignCommons/CPCBuying.hpp>
+
 #include "CampaignManagerDeclarations.hpp"
 #include "CampaignConfig.hpp"
 #include "CampaignIndex.hpp"
@@ -143,7 +145,8 @@ namespace AdServer::CampaignSvcs
       const CTR::CTRProvider* ctr_provider,
       const CTR::CTRProvider* vtr_provider,
       const CTR::CTRProvider* conv_rate_provider,
-      Generics::MonoAllocatorArena* arena);
+      Generics::MonoAllocatorArena* arena,
+      const CPCBuyingConfig& cpc_buying = CPCBuyingConfig::defaults());
 
     /* facade that do all ops */
     void
@@ -537,6 +540,21 @@ namespace AdServer::CampaignSvcs
       const CTR::CTRProvider::CalculationContext* vtr_calculation_context)
       noexcept;
 
+    /**
+     * Target CPC eCPM + guard. When flags off returns legacy
+     * click_sys_revenue × ctr × ECPM_FACTOR. When on, applies safety CTR,
+     * controller_k, and reject/cap vs predicted win (min_ecpm).
+     * Returns false when campaign must be skipped (reject / catch-up / pause).
+     */
+    bool
+    resolve_cpc_ecpm_(
+      RevenueDecimal& out_ecpm,
+      const Campaign* campaign,
+      const RevenueDecimal& predicted_ctr,
+      const RevenueDecimal& predicted_win_ecpm,
+      const Tag* tag)
+      const noexcept;
+
   private:
     const CampaignIndex* campaign_selection_index_;
     ConstCampaignConfigPtr campaign_config_;
@@ -544,5 +562,6 @@ namespace AdServer::CampaignSvcs
     CTR::ConstCTRProvider_var vtr_provider_;
     CTR::ConstCTRProvider_var conv_rate_provider_;
     Generics::MonoAllocatorArena* arena_;
+    CPCBuyingConfig cpc_buying_;
   };
 }

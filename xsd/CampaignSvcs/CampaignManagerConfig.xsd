@@ -116,6 +116,15 @@
         </xsd:annotation>
       </xsd:element>
 
+      <xsd:element name="CPCBuying" type="CPCBuyingConfigType" minOccurs="0"
+        maxOccurs="1">
+        <xsd:annotation>
+          <xsd:documentation>
+            Target CPC / CPC↔CPM arbitrage (default off = legacy Simple CPC).
+          </xsd:documentation>
+        </xsd:annotation>
+      </xsd:element>
+
       <xsd:element name="CountryWhitelist" type="CountriesType" minOccurs="0"
         maxOccurs="1">
         <xsd:annotation>
@@ -184,6 +193,46 @@
     <xsd:attribute name="capture_root" type="xsd:string" use="required"/>
     <xsd:attribute name="expire_timeout" type="xsd:nonNegativeInteger" use="required"/>
     <xsd:attribute name="check_period" type="xsd:nonNegativeInteger" use="required"/>
+  </xsd:complexType>
+
+  <xsd:complexType name="CPCBuyingConfigType">
+    <xsd:annotation>
+      <xsd:documentation>
+        Target CPC knobs. Absent element or flags=false keeps Simple CPC.
+        Guard/controller always use adapt_cost net CPC (no commission UI/DB).
+      </xsd:documentation>
+    </xsd:annotation>
+    <xsd:attribute name="enable_cpc_arbitrage_guard" type="xsd:boolean"
+      use="optional" default="false"/>
+    <xsd:attribute name="enable_target_cpc_controller" type="xsd:boolean"
+      use="optional" default="false"/>
+    <xsd:attribute name="ctr_safety_factor" type="xsd:string"
+      use="optional" default="0.85"/>
+    <xsd:attribute name="min_arbitrage_margin" type="xsd:string"
+      use="optional" default="0.10"/>
+    <xsd:attribute name="cpc_bid_cap_mode" type="xsd:string"
+      use="optional" default="reject"/>
+    <xsd:attribute name="cpc_use_bidcost_low" type="xsd:boolean"
+      use="optional" default="true"/>
+    <xsd:attribute name="cpc_max_cpm_bid" type="xsd:string" use="optional"/>
+    <xsd:attribute name="cpc_expected_spend_reserve" type="xsd:boolean"
+      use="optional" default="true"/>
+    <xsd:attribute name="cpc_reserve_ttl_sec" type="xsd:nonNegativeInteger"
+      use="optional" default="3600"/>
+    <xsd:attribute name="cpc_ecpc_band" type="xsd:string"
+      use="optional" default="0.05"/>
+    <xsd:attribute name="cpc_controller_k_min" type="xsd:string"
+      use="optional" default="0.4"/>
+    <xsd:attribute name="cpc_controller_k_max" type="xsd:string"
+      use="optional" default="1.0"/>
+    <xsd:attribute name="cpc_catchup_factor" type="xsd:string"
+      use="optional" default="0.9"/>
+    <xsd:attribute name="cpc_explore_budget_share" type="xsd:string"
+      use="optional" default="0.10"/>
+    <xsd:attribute name="cpc_controller_min_clicks" type="xsd:nonNegativeInteger"
+      use="optional" default="10"/>
+    <xsd:attribute name="cpc_kill_band" type="xsd:string"
+      use="optional" default="0.50"/>
   </xsd:complexType>
 
   <xsd:complexType name="CountryType">

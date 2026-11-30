@@ -1432,6 +1432,7 @@ namespace AdServer::CampaignSvcs
     ReferenceCounting::PtrHolder<CTR::ConstCTRProviderImpl_var> vtr_provider_;
     ReferenceCounting::PtrHolder<CTR::ConstCTRProviderImpl_var> conv_rate_provider_;
     ReferenceCounting::PtrHolder<ConstBidCostProvider_var> bid_cost_provider_;
+    CPCBuyingConfig cpc_buying_;
 
     mutable std::mutex lock_;
 

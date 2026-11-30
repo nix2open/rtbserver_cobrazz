@@ -970,12 +970,23 @@ namespace AdServer::CampaignSvcs::AdInstances
     OrderSetIdSet opt_order_sets;
     RevenueDecimal base_min_ctr_goal;
 
+    /* Target CPC controller runtime (Billing → CM). Defaults = Simple CPC. */
+    RevenueDecimal cpc_controller_k() const noexcept;
+    void set_cpc_controller_k(const RevenueDecimal& k) const noexcept;
+    bool cpc_catchup_mode() const noexcept;
+    void set_cpc_catchup_mode(bool catchup) const noexcept;
+    bool cpc_paused() const noexcept;
+    void set_cpc_paused(bool paused) const noexcept;
+
   protected:
     typedef Sync::Policy::PosixSpinThread GoalCTRSyncPolicy;
 
   protected:
     volatile mutable sig_atomic_t available_;
     mutable Algs::AtomicInt int_min_ctr_goal_;
+    mutable RevenueDecimal cpc_controller_k_;
+    mutable bool cpc_catchup_mode_;
+    mutable bool cpc_paused_;
 
   protected:
     virtual
@@ -1384,8 +1395,47 @@ namespace AdServer::CampaignSvcs::AdInstances
       ctr_modifiable(false),
       base_min_ctr_goal(RevenueDecimal::ZERO),
       available_(1),
-      int_min_ctr_goal_(0)
+      int_min_ctr_goal_(0),
+      cpc_controller_k_(REVENUE_ONE),
+      cpc_catchup_mode_(false),
+      cpc_paused_(false)
   {}
+
+  inline RevenueDecimal
+  Campaign::cpc_controller_k() const noexcept
+  {
+    return cpc_controller_k_;
+  }
+
+  inline void
+  Campaign::set_cpc_controller_k(const RevenueDecimal& k) const noexcept
+  {
+    cpc_controller_k_ = k;
+  }
+
+  inline bool
+  Campaign::cpc_catchup_mode() const noexcept
+  {
+    return cpc_catchup_mode_;
+  }
+
+  inline void
+  Campaign::set_cpc_catchup_mode(bool catchup) const noexcept
+  {
+    cpc_catchup_mode_ = catchup;
+  }
+
+  inline bool
+  Campaign::cpc_paused() const noexcept
+  {
+    return cpc_paused_;
+  }
+
+  inline void
+  Campaign::set_cpc_paused(bool paused) const noexcept
+  {
+    cpc_paused_ = paused;
+  }
 
   inline
   bool Campaign::targeted() const noexcept

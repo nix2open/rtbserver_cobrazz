@@ -7,6 +7,7 @@ target_link_libraries(CampaignCommonsIDL
 
 add_library(CampaignTypes SHARED
   CampaignTypes.cpp
+  CPCBuying.cpp
 )
 
 target_link_libraries(CampaignTypes

@@ -36,3 +36,8 @@ budget:
   planning_table_alert_gib: 100
   planning_table_hard_gib: 200
   rows_per_day_l1_alert: 3000000
+
+# FE runtime hard ceiling (BiddingFrontendLogger). Rates above this are
+# clamped unless /opt/foros/server/etc/inventory_sample.allow_high_rate exists.
+fe_hard_max_rate: 0.05
+fe_min_free_bytes: 268435456   # 256 MiB under InventorySample out dir

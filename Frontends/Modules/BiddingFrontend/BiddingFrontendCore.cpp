@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <string_view>
 #include <cstdlib>
+#include <cstring>
 #include <set>
 
 #include <google/protobuf/arena.h>
@@ -44,6 +46,52 @@ namespace AdServer::Bidding
     using TriggerMatchResponseHolder = AdServer::Grpc::ResponseHolder<
       adserver::channel_svcs::channel_server::MatchResponse>;
     using UserBindGetResponseHolder = AdServer::Grpc::ResponseHolder<UBM::GetUserIdResponse>;
+
+
+    // Host-only domain for planning cube (never page_url / path).
+    void
+    assign_inventory_domain_(
+      Generics::MonoString& out,
+      const std::string_view referer) noexcept
+    {
+      if (referer.empty())
+      {
+        return;
+      }
+
+      std::string_view host = referer;
+      const auto scheme = host.find("://");
+      if (scheme != std::string_view::npos)
+      {
+        host.remove_prefix(scheme + 3);
+      }
+
+      const auto slash = host.find('/');
+      if (slash != std::string_view::npos)
+      {
+        host = host.substr(0, slash);
+      }
+
+      const auto colon = host.find(':');
+      if (colon != std::string_view::npos)
+      {
+        host = host.substr(0, colon);
+      }
+
+      if (host.size() >= 4 &&
+        (host[0] == 'w' || host[0] == 'W') &&
+        (host[1] == 'w' || host[1] == 'W') &&
+        (host[2] == 'w' || host[2] == 'W') &&
+        host[3] == '.')
+      {
+        host.remove_prefix(4);
+      }
+
+      if (!host.empty())
+      {
+        out.assign(host.data(), host.size());
+      }
+    }
 
     bool
     skip_by_process_coef(const double process_coef) noexcept
@@ -762,21 +810,26 @@ namespace AdServer::Bidding
       return;
     }
 
-    BiddingFrontendLogger::InventorySampleParams params;
-
-    if (!request_info.bid_request_id.empty())
-    {
-      params.request_id.assign(
-        request_info.bid_request_id.data(), request_info.bid_request_id.size());
-    }
-    else
+    // Resolve request_id first, then cheap keep-gate before any param build.
+    char rid_buf[64];
+    std::string_view rid_view = request_info.bid_request_id;
+    if (rid_view.empty())
     {
       Stream::Error rid_ostr;
       rid_ostr << request_info.request_id;
       const String::SubString rid = rid_ostr.str();
-      params.request_id.assign(rid.data(), rid.size());
+      const std::size_t n = std::min<std::size_t>(rid.size(), sizeof(rid_buf));
+      std::memcpy(rid_buf, rid.data(), n);
+      rid_view = std::string_view(rid_buf, n);
     }
 
+    if (!bidding_frontend_logger_->should_keep_inventory_sample(rid_view))
+    {
+      return;
+    }
+
+    BiddingFrontendLogger::InventorySampleParams params;
+    params.request_id.assign(rid_view.data(), rid_view.size());
     params.ssp_id.assign(request_info.source_id.data(), request_info.source_id.size());
     if (request_info.is_app)
     {
@@ -796,7 +849,9 @@ namespace AdServer::Bidding
     params.device_type.assign(
       request_info.ssp_devicetype_str.data(), request_info.ssp_devicetype_str.size());
     params.os.assign(request_info.platform.data(), request_info.platform.size());
-    params.domain.assign(request_info.referer.data(), request_info.referer.size());
+    assign_inventory_domain_(
+      params.domain,
+      std::string_view(request_info.referer.data(), request_info.referer.size()));
     params.publisher_id.assign(
       request_info.bid_publisher_id.data(), request_info.bid_publisher_id.size());
     params.tag_id.assign(

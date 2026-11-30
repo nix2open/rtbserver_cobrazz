@@ -6,6 +6,25 @@
 
 Требуется бинарь **≥ ssv684** (kill-switch + отдельный `InventorySample.ram`).
 
+## Безопасность FE (обязательно)
+
+Сбор **не блокирует** bid-path: gate + hash до сборки строки; disable/rate/disk
+читаются только на flush (~Geo period), на hot path — atomics.
+
+| Защита | Поведение |
+|---|---|
+| Kill-switch | `inventory_sample_ctl.sh off` |
+| Hard max rate | по умолчанию clamp **≤ 0.05**; выше — `allow-high on` |
+| Disk pressure | auto-pause если free &lt; 256MiB на out dir (WARNING ≤1/мин) |
+| Отдельный out | `InventorySample.ram`, не `Geo.ram` |
+| Service logs | ошибки sample/geo/flush throttled ≤1 WARNING / 60s |
+
+```bash
+inventory_sample_ctl.sh allow-high on    # только для deep_dive/full_audit
+inventory_sample_ctl.sh rate 0.10
+inventory_sample_ctl.sh allow-high off   # снова clamp 0.05
+```
+
 ## Команда
 
 Скрипт: `/opt/foros/server/bin/inventory_sample_ctl.sh`  

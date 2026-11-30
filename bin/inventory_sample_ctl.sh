@@ -8,6 +8,7 @@
 #   inventory_sample_ctl.sh on
 #   inventory_sample_ctl.sh rate 0.02
 #   inventory_sample_ctl.sh rate 0
+#   inventory_sample_ctl.sh allow-high on|off   # permit rate > 0.05
 #   inventory_sample_ctl.sh purge
 #   inventory_sample_ctl.sh space
 
@@ -15,6 +16,8 @@ set -euo pipefail
 
 DISABLE_FILE="${INVENTORY_SAMPLE_DISABLE_FILE:-/opt/foros/server/var/run/inventory_sample.disable}"
 RATE_FILE="${INVENTORY_SAMPLE_RATE_FILE:-/opt/foros/server/etc/inventory_sample.rate}"
+ALLOW_HIGH_RATE_FILE="${INVENTORY_SAMPLE_ALLOW_HIGH_RATE_FILE:-/opt/foros/server/etc/inventory_sample.allow_high_rate}"
+HARD_MAX_RATE="${INVENTORY_SAMPLE_HARD_MAX_RATE:-0.05}"
 OUT_RAM="${INVENTORY_SAMPLE_OUT:-/opt/foros/server/var/log/FCGIRtbServer/Out/InventorySample.ram}"
 OUT_GEO_LEGACY="${INVENTORY_SAMPLE_GEO_LEGACY:-/opt/foros/server/var/log/FCGIRtbServer/Out/Geo.ram}"
 RAM_FS="${INVENTORY_SAMPLE_RAM_FS:-/dev/rtbserver_ram_fs}"
@@ -42,6 +45,12 @@ cmd_status() {
     echo "rate_file: $RATE_FILE = $(tr -d '[:space:]' < "$RATE_FILE")"
   else
     echo "rate_file: $RATE_FILE (absent → binary default, usually 0.02)"
+  fi
+
+  if [[ -e "$ALLOW_HIGH_RATE_FILE" ]]; then
+    echo "hard_max: unlocked (allow_high_rate present; clamp 0..1)"
+  else
+    echo "hard_max: $HARD_MAX_RATE (touch allow_high_rate to unlock)"
   fi
 
   echo "out_dir: $OUT_RAM"
@@ -93,6 +102,32 @@ cmd_rate() {
   if awk -v r="$rate" 'BEGIN { exit !(r==0) }'; then
     echo "rate=0 → no samples (equivalent to off for sampling)."
   fi
+  if awk -v r="$rate" -v m="$HARD_MAX_RATE" 'BEGIN { exit !(r>m) }'; then
+    if [[ ! -e "$ALLOW_HIGH_RATE_FILE" ]]; then
+      echo "NOTE: rate > $HARD_MAX_RATE will be clamped by FE until:"
+      echo "  $0 allow-high on"
+    fi
+  fi
+  echo "Takes effect on next logger flush (~10s). No restart needed."
+}
+
+cmd_allow_high() {
+  local mode="${1:-}"
+  case "$mode" in
+    on|enable|1)
+      need_write_dir "$ALLOW_HIGH_RATE_FILE"
+      touch "$ALLOW_HIGH_RATE_FILE"
+      echo "OK: high rates allowed ($ALLOW_HIGH_RATE_FILE)"
+      ;;
+    off|disable|0)
+      rm -f "$ALLOW_HIGH_RATE_FILE"
+      echo "OK: high rates locked; FE clamps to <= $HARD_MAX_RATE"
+      ;;
+    *)
+      echo "usage: $0 allow-high on|off" >&2
+      exit 2
+      ;;
+  esac
   echo "Takes effect on next logger flush (~10s). No restart needed."
 }
 
@@ -131,6 +166,7 @@ main() {
     off|disable|stop) cmd_off ;;
     on|enable|start) cmd_on ;;
     rate) cmd_rate "${1:-}" ;;
+    allow-high|allow_high) cmd_allow_high "${1:-}" ;;
     purge|flush) cmd_purge ;;
     space|df) cmd_space ;;
     -h|--help|help) usage 0 ;;

@@ -24,6 +24,7 @@ sub start
     "mkdir -p \${log_root}/Predictor/ResearchLogs/ResearchWebStat && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/ResearchProf && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/BidCostStat && " .
+    "mkdir -p \${log_root}/Predictor/ResearchLogs/BidCost && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/Geo && " .
     "mkdir -p \${log_root}/Predictor/Backup/ResearchBid && " .
     "mkdir -p \${log_root}/Predictor/Backup/ResearchImpression && " .

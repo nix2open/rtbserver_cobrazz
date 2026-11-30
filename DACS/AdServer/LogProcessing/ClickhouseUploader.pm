@@ -19,7 +19,7 @@ sub start
     "mkdir -p \${log_root}/Predictor/ResearchLogs/ResearchClick && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/ResearchAction && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/Geo && " .
-    "mkdir -p \${log_root}/Predictor/ResearchLogs/BidCostStat && " .
+    "mkdir -p \${log_root}/Predictor/ResearchLogs/BidCost && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/SiteReferrerStats && " .
     "mkdir -p \${log_root}/Predictor/ResearchLogs/ChannelTriggerStats && " .
     "mkdir -p \${workspace_root}/log/ClickhouseUploader/Error && " .

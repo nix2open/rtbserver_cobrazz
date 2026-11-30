@@ -1,5 +1,6 @@
 add_subdirectory(CampaignManagerLoggerPerfTest)
 add_subdirectory(CampaignCtrGoalTest)
+add_subdirectory(CPCBuyingTest)
 add_subdirectory(CTRConfigFolderTest)
 add_subdirectory(CTRProviderCleanupTest)
 add_subdirectory(CTRModelPredictPerfTest)

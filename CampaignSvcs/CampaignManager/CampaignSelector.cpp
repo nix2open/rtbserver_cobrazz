@@ -205,14 +205,66 @@ namespace AdServer::CampaignSvcs
     const CTR::CTRProvider* ctr_provider,
     const CTR::CTRProvider* vtr_provider,
     const CTR::CTRProvider* conv_rate_provider,
-    Generics::MonoAllocatorArena* arena)
+    Generics::MonoAllocatorArena* arena,
+    const CPCBuyingConfig& cpc_buying)
     : campaign_selection_index_(campaign_selection_index),
       campaign_config_(campaign_selection_index->get_campaign_config()),
       ctr_provider_(ReferenceCounting::add_ref(ctr_provider)),
       vtr_provider_(ReferenceCounting::add_ref(vtr_provider)),
       conv_rate_provider_(ReferenceCounting::add_ref(conv_rate_provider)),
-      arena_(arena)
+      arena_(arena),
+      cpc_buying_(cpc_buying)
   {}
+
+  bool
+  CampaignSelector::resolve_cpc_ecpm_(
+    RevenueDecimal& out_ecpm,
+    const Campaign* campaign,
+    const RevenueDecimal& predicted_ctr,
+    const RevenueDecimal& predicted_win_ecpm,
+    const Tag* tag)
+    const noexcept
+  {
+    // Legacy Simple CPC: click_sys_revenue already = adapt_cost(target_cpc).
+    if (!cpc_buying_.target_cpc_active())
+    {
+      out_ecpm = RevenueDecimal::mul(
+        campaign->click_sys_revenue,
+        RevenueDecimal::mul(predicted_ctr, ECPM_FACTOR, Generics::DMR_FLOOR),
+        Generics::DMR_FLOOR);
+      return true;
+    }
+
+    if (campaign->cpc_paused())
+    {
+      return false;
+    }
+
+    const RevenueDecimal controller_k =
+      cpc_buying_.enable_target_cpc_controller ?
+        campaign->cpc_controller_k() : REVENUE_ONE;
+    const RevenueDecimal cost_coef =
+      tag ? tag->cost_coef : RevenueDecimal::ZERO;
+
+    const CPCArbitrageSnapshot snap = CPCBuying::evaluate(
+      campaign->click_sys_revenue,
+      predicted_ctr,
+      predicted_win_ecpm,
+      cost_coef,
+      controller_k,
+      campaign->cpc_catchup_mode(),
+      cpc_buying_);
+
+    const Commons::Optional<RevenueDecimal> decided =
+      CPCBuying::apply_bid_decision(snap, cpc_buying_);
+    if (!decided.has_value())
+    {
+      return false;
+    }
+
+    out_ecpm = *decided;
+    return true;
+  }
 
   RevenueDecimal
   CampaignSelector::campaign_ctr_(
@@ -725,13 +777,25 @@ namespace AdServer::CampaignSvcs
 
               RevenueDecimal ctr = ctr_calculation_context->get_ctr(*creative_it);
 
-              RevenueDecimal ecpm = wit->weighted_campaign->campaign->use_ctr() ?
-                RevenueDecimal::mul(
-                  wit->weighted_campaign->campaign->click_sys_revenue,
-                  RevenueDecimal::mul(ctr, ECPM_FACTOR, Generics::DMR_FLOOR),
-                  Generics::DMR_FLOOR) :
+              RevenueDecimal ecpm;
+              if (wit->weighted_campaign->campaign->use_ctr())
+              {
+                if (!resolve_cpc_ecpm_(
+                    ecpm,
+                    wit->weighted_campaign->campaign,
+                    ctr,
+                    request_params.min_ecpm,
+                    tag))
+                {
+                  rate_checked = !rate_creative_dependent;
+                  continue;
+                }
+              }
+              else
+              {
                 // CPM campaign with CTR goal
-                default_campaign_ecpm_(tag, wit->weighted_campaign->campaign);
+                ecpm = default_campaign_ecpm_(tag, wit->weighted_campaign->campaign);
+              }
 
               // select creative with max ecpm for all auction types
               // fill ecpm and (tag_size, creative) candidates
@@ -1176,6 +1240,17 @@ namespace AdServer::CampaignSvcs
             ctr_calculation_context,
             *ch_text_campaign_it,
             available_creatives);
+
+          if ((*ch_text_campaign_it)->use_ctr() &&
+            !resolve_cpc_ecpm_(
+              current_ecpm,
+              *ch_text_campaign_it,
+              current_ctr,
+              request_params.min_ecpm,
+              tag))
+          {
+            continue;
+          }
         }
         else
         {
@@ -2527,12 +2602,15 @@ namespace AdServer::CampaignSvcs
                               cmp_it->campaign_keyword->max_cpc,
                               Generics::DMR_FLOOR));
                       }
-                      else
+                      else if (!resolve_cpc_ecpm_(
+                          new_ecpm,
+                          cmp_it->campaign,
+                          max_ctr,
+                          request_params.min_ecpm,
+                          tag))
                       {
-                        new_ecpm = RevenueDecimal::mul(
-                          cmp_it->campaign->click_sys_revenue,
-                          RevenueDecimal::mul(max_ctr, ECPM_FACTOR, Generics::DMR_FLOOR),
-                          Generics::DMR_FLOOR);
+                        new_ecpm = RevenueDecimal::ZERO;
+                        change_ecpm = false;
                       }
                     }
                   }

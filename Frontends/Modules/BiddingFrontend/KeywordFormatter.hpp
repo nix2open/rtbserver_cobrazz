@@ -28,6 +28,8 @@ namespace AdServer::Bidding::MatchKeywords
   inline constexpr std::string_view NATIVE_PLACEMENT = "nativeplacement";
   inline constexpr std::string_view DEAL_ID = "dealid";
   inline constexpr std::string_view SSP_TAG_ID = "ssptagid";
+  // AdCOM Placement Positions (imp.banner.pos / imp.video.pos)
+  inline constexpr std::string_view AD_POS = "adpos";
 
   inline constexpr std::string_view FULL_NOREF = "poadnoref";
   inline constexpr std::string_view FULL_IDFA = "rtbidfa";
@@ -35,6 +37,7 @@ namespace AdServer::Bidding::MatchKeywords
   inline constexpr std::string_view FULL_REQ = "rtbreq";
   inline constexpr std::string_view FULL_NO_ID = "rtbnoid";
   inline constexpr std::string_view FULL_COPPA = "rtbcoppa";
+  inline constexpr std::string_view FULL_INSTL = "rtbinstl";
   inline constexpr std::string_view VIEWABILITY = "viewability";
 };
 

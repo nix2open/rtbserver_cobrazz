@@ -86,6 +86,30 @@ namespace Request::OpenRtb
     "interstitial"
   };
 
+  // AdCOM 1.0 List: Placement Positions (OpenRTB 2.5/2.6 banner.pos / video.pos).
+  // Index == enum value. Fullscreen is 7 (not 5 — that is footer).
+  const std::string_view AD_POSITIONS[] =
+  {
+    "unknown",          // 0
+    "abovethefold",     // 1
+    "locked",           // 2  (AdCOM: fixed/locked; ORTB 2.0 meaning deprecated)
+    "belowthefold",     // 3
+    "header",           // 4
+    "footer",           // 5
+    "sidebar",          // 6
+    "fullscreen",       // 7
+    "partialscreen",    // 8
+    "topleft",          // 9
+    "topright",         // 10
+    "framecontent",     // 11
+    "doublebox",        // 12
+    "doubleboxbg",      // 13
+    "bottomleft",       // 14
+    "bottomright",      // 15
+    "lshape",           // 16
+    "reversedlshape"    // 17
+  };
+
   // TEAM-313
   const std::string_view VIDEO_SKIPS[] =
   {
@@ -2475,6 +2499,7 @@ namespace AdServer::Bidding
         }
 
         unsigned long pos = 0;
+        bool emit_ad_pos = false;
 
         if (!request_info.format.empty())
         {
@@ -2529,7 +2554,12 @@ namespace AdServer::Bidding
             ad_slot_request.video_skippable_max_duration = ad_slot_request.video_max_duration;
           }
 
-          String::StringManip::str_to_int(slot_it->video_pos, pos);
+          if (!slot_it->video_pos.empty())
+          {
+            String::StringManip::str_to_int(slot_it->video_pos, pos);
+            emit_ad_pos = true;
+          }
+
           slot_it->banners.clear();
 
           fill_video_size(
@@ -2668,6 +2698,7 @@ namespace AdServer::Bidding
           {
             request_info.hpos = slot_it->banners.begin()->ext_hpos;
             String::StringManip::str_to_int(slot_it->banners.begin()->pos, pos);
+            emit_ad_pos = true;
           }
           else
           {
@@ -2795,6 +2826,19 @@ namespace AdServer::Bidding
         else
         {
           ad_slot_request.tag_visibility = -1;
+        }
+
+        if (emit_ad_pos)
+        {
+          const std::string_view ad_pos_name =
+            get_value_from_seq(Request::OpenRtb::AD_POSITIONS, pos);
+          kw_fmt.add_dict_keyword(MatchKeywords::AD_POS, ad_pos_name);
+          kw_fmt.add_dict_keyword(MatchKeywords::AD_POS, ad_pos_name, false);
+        }
+
+        if (slot_it->instl)
+        {
+          kw_fmt.add_full_rtb_keyword(MatchKeywords::FULL_INSTL);
         }
 
         ad_slot_request.tag_predicted_viewability = -1;
@@ -5685,6 +5729,7 @@ namespace AdServer::Bidding
       ad_slot_context,
       &AdSlotContext::min_cpm_price_currency_code);
     add_bool(parser, "imp.secure", ad_slot_context, &AdSlotContext::secure);
+    add_bool(parser, "imp.instl", ad_slot_context, &AdSlotContext::instl);
     add_string(parser, "imp.tagid", ad_slot_context, &AdSlotContext::tagid);
     add_string(parser, "imp.ext.type", ad_slot_context, &AdSlotContext::imp_ext_type);
     add_optional_long(

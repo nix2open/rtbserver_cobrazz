@@ -317,6 +317,7 @@ namespace AdServer::Bidding
         tagid(),
         min_cpm_price_currency_code(),
         secure(false),
+        instl(false),
         banners(resource),
         size_banner(resource),
         video(false),
@@ -350,6 +351,7 @@ namespace AdServer::Bidding
     std::string_view min_cpm_price_currency_code;
 
     bool secure;
+    bool instl;
     BannerArray banners;
     SizeBannerMap size_banner;
 

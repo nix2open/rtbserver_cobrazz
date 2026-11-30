@@ -1,6 +1,9 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <Generics/ActiveObject.hpp>
 #include <Generics/CompositeActiveObject.hpp>
@@ -125,6 +128,10 @@ namespace AdServer::Bidding
     void
     process_geo(GeoParams&& params) noexcept;
 
+    // Hot-path gate: no file I/O. Call before building InventorySampleParams.
+    bool
+    should_keep_inventory_sample(std::string_view request_id) const noexcept;
+
     void
     process_inventory_sample(InventorySampleParams&& params) noexcept;
 
@@ -166,8 +173,17 @@ namespace AdServer::Bidding
     Generics::Time
     flush_logs_() noexcept;
 
+    void
+    reload_inventory_controls_() noexcept;
+
+    bool
+    should_log_inventory_issue_() noexcept;
+
     static bool
     keep_sample_(const std::string_view request_id, float sample_rate) noexcept;
+
+    static float
+    clamp_sample_rate_(float rate, bool allow_high) noexcept;
 
   private:
     Logging::Logger_var logger_;
@@ -176,7 +192,12 @@ namespace AdServer::Bidding
     BidPriceLogHolder_var bid_price_logger_;
     BidPrice::Controller bid_price_;
     float inventory_sample_rate_;
-    float inventory_effective_rate_;
+    // Cached on flush (~Geo period). Never read files on the bid hot path.
+    std::atomic<float> inventory_effective_rate_;
+    std::atomic<bool> inventory_disabled_;
+    std::atomic<bool> inventory_disk_pressure_;
+    std::atomic<std::uint64_t> inventory_error_log_ts_sec_;
+    std::string inventory_out_dir_;
     Generics::Planner_var scheduler_;
     Generics::TaskRunner_var task_runner_;
   };

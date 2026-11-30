@@ -1,13 +1,16 @@
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <functional>
 #include <utility>
 
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/types.h>
 
 #include <Commons/DelegateTaskGoal.hpp>
 #include <Generics/Hash.hpp>
+#include <Generics/Time.hpp>
 
 #include "BiddingFrontendLogger.hpp"
 
@@ -24,6 +27,17 @@ namespace AdServer::Bidding
     // Optional rate override (single float, e.g. "0.02" or "0").
     const char INVENTORY_RATE_FILE[] =
       "/opt/foros/server/etc/inventory_sample.rate";
+    // Allow rates above HARD_MAX (deep_dive / full_audit) without rebuild.
+    const char INVENTORY_ALLOW_HIGH_RATE_FILE[] =
+      "/opt/foros/server/etc/inventory_sample.allow_high_rate";
+
+    // Default hard ceiling on FE: protects RAM FS / SyncLogs / bid latency.
+    // Ops can raise via allow_high_rate file (still clamped to 1.0).
+    constexpr float INVENTORY_HARD_MAX_RATE = 0.05f;
+    // Auto-disable writing when free space under out dir drops below this.
+    constexpr std::uint64_t INVENTORY_MIN_FREE_BYTES = 256ULL * 1024ULL * 1024ULL;
+    // Do not spam FCGIRtbServer logs on repeated sample failures.
+    constexpr std::uint64_t INVENTORY_ERROR_LOG_PERIOD_SEC = 60;
 
     bool
     file_exists_(const char* path) noexcept
@@ -106,17 +120,29 @@ namespace AdServer::Bidding
       in >> rate;
       if (!in.fail())
       {
-        if (rate < 0.0f)
-        {
-          rate = 0.0f;
-        }
-        if (rate > 1.0f)
-        {
-          rate = 1.0f;
-        }
         return rate;
       }
       return fallback;
+    }
+
+    bool
+    low_free_space_(const std::string& path) noexcept
+    {
+      if (path.empty())
+      {
+        return false;
+      }
+
+      struct statvfs st;
+      if (::statvfs(path.c_str(), &st) != 0)
+      {
+        return false;
+      }
+
+      const auto free_bytes =
+        static_cast<std::uint64_t>(st.f_bavail) *
+        static_cast<std::uint64_t>(st.f_frsize);
+      return free_bytes < INVENTORY_MIN_FREE_BYTES;
     }
   }
 
@@ -160,6 +186,24 @@ namespace AdServer::Bidding
       reason(arena.arena())
   {}
 
+  float
+  BiddingFrontendLogger::clamp_sample_rate_(float rate, bool allow_high) noexcept
+  {
+    if (rate < 0.0f)
+    {
+      rate = 0.0f;
+    }
+    if (rate > 1.0f)
+    {
+      rate = 1.0f;
+    }
+    if (!allow_high && rate > INVENTORY_HARD_MAX_RATE)
+    {
+      rate = INVENTORY_HARD_MAX_RATE;
+    }
+    return rate;
+  }
+
   BiddingFrontendLogger::BiddingFrontendLogger(
     Generics::ActiveObjectCallback* callback,
     Logging::Logger* logger,
@@ -169,7 +213,10 @@ namespace AdServer::Bidding
     float inventory_sample_rate)
     : logger_(ReferenceCounting::add_ref(logger)),
       inventory_sample_rate_(inventory_sample_rate),
-      inventory_effective_rate_(inventory_sample_rate),
+      inventory_effective_rate_(0.0f),
+      inventory_disabled_(true),
+      inventory_disk_pressure_(false),
+      inventory_error_log_ts_sec_(0),
       scheduler_(new Generics::Planner(callback)),
       task_runner_(new Generics::TaskRunner(callback, 1))
   {
@@ -178,10 +225,10 @@ namespace AdServer::Bidding
       GeoSavePolicy(),
       geo_shards);
 
-    const std::string inv_out = inventory_out_dir_(log_root);
-    mkdir_p_(inv_out);
+    inventory_out_dir_ = inventory_out_dir_(log_root);
+    mkdir_p_(inventory_out_dir_);
     inventory_logger_ = new InventoryLogHolder(
-      AdServer::LogProcessing::LogFlushTraits(geo_period, inv_out.c_str()),
+      AdServer::LogProcessing::LogFlushTraits(geo_period, inventory_out_dir_.c_str()),
       InventorySavePolicy(),
       1);
 
@@ -192,7 +239,7 @@ namespace AdServer::Bidding
       BidPriceSavePolicy(),
       1);
 
-    inventory_effective_rate_ = read_rate_override_(inventory_sample_rate_);
+    reload_inventory_controls_();
     bid_price_.reload();
 
     add_child_object(scheduler_.in());
@@ -231,6 +278,74 @@ namespace AdServer::Bidding
     return (static_cast<unsigned long long>(hash) % 1000000ULL) < threshold;
   }
 
+  bool
+  BiddingFrontendLogger::should_keep_inventory_sample(
+    std::string_view request_id) const noexcept
+  {
+    if (inventory_disabled_.load(std::memory_order_relaxed) ||
+      inventory_disk_pressure_.load(std::memory_order_relaxed))
+    {
+      return false;
+    }
+
+    const float rate = inventory_effective_rate_.load(std::memory_order_relaxed);
+    if (rate <= 0.0f)
+    {
+      return false;
+    }
+
+    return keep_sample_(request_id, rate);
+  }
+
+  void
+  BiddingFrontendLogger::reload_inventory_controls_() noexcept
+  {
+    const bool disabled = file_exists_(INVENTORY_DISABLE_FILE);
+    const bool allow_high = file_exists_(INVENTORY_ALLOW_HIGH_RATE_FILE);
+    const float raw = read_rate_override_(inventory_sample_rate_);
+    const float rate = clamp_sample_rate_(raw, allow_high);
+    const bool disk_pressure = low_free_space_(inventory_out_dir_);
+
+    const bool was_pressure =
+      inventory_disk_pressure_.load(std::memory_order_relaxed);
+    inventory_disabled_.store(disabled, std::memory_order_relaxed);
+    inventory_effective_rate_.store(rate, std::memory_order_relaxed);
+    inventory_disk_pressure_.store(disk_pressure, std::memory_order_relaxed);
+
+    if (logger_ && disk_pressure && !was_pressure && should_log_inventory_issue_())
+    {
+      Stream::Error ostr;
+      ostr << "BiddingFrontendLogger: InventorySample auto-paused: "
+        "low free space under out dir (<256MiB). "
+        "Use inventory_sample_ctl.sh purge/off.";
+      logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
+    }
+    else if (logger_ && !disk_pressure && was_pressure &&
+      should_log_inventory_issue_())
+    {
+      Stream::Error ostr;
+      ostr << "BiddingFrontendLogger: InventorySample disk pressure cleared; "
+        "sampling resumes.";
+      logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
+    }
+  }
+
+  bool
+  BiddingFrontendLogger::should_log_inventory_issue_() noexcept
+  {
+    const std::uint64_t now_sec =
+      static_cast<std::uint64_t>(Generics::Time::get_time_of_day().tv_sec);
+    std::uint64_t prev =
+      inventory_error_log_ts_sec_.load(std::memory_order_relaxed);
+    if (now_sec < prev + INVENTORY_ERROR_LOG_PERIOD_SEC)
+    {
+      return false;
+    }
+
+    return inventory_error_log_ts_sec_.compare_exchange_strong(
+      prev, now_sec, std::memory_order_relaxed);
+  }
+
   void
   BiddingFrontendLogger::process_geo(GeoParams&& params) noexcept
   {
@@ -257,11 +372,12 @@ namespace AdServer::Bidding
     }
     catch (const eh::Exception& ex)
     {
-      if (logger_)
+      if (logger_ && should_log_inventory_issue_())
       {
         Stream::Error ostr;
-        ostr << "BiddingFrontendLogger::process_geo(): eh::Exception caught: " << ex.what();
-        logger_->log(ostr.str(), Logging::Logger::ERROR, ASPECT);
+        ostr << "BiddingFrontendLogger::process_geo(): eh::Exception caught: "
+          << ex.what();
+        logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
       }
     }
   }
@@ -271,19 +387,15 @@ namespace AdServer::Bidding
   {
     try
     {
-      if (file_exists_(INVENTORY_DISABLE_FILE))
+      // Defense in depth: Core should already have called should_keep_*.
+      if (inventory_disabled_.load(std::memory_order_relaxed) ||
+        inventory_disk_pressure_.load(std::memory_order_relaxed))
       {
         return;
       }
 
-      const float rate = inventory_effective_rate_;
+      const float rate = inventory_effective_rate_.load(std::memory_order_relaxed);
       if (rate <= 0.0f)
-      {
-        return;
-      }
-
-      const std::string_view rid(params.request_id.data(), params.request_id.size());
-      if (!keep_sample_(rid, rate))
       {
         return;
       }
@@ -316,12 +428,12 @@ namespace AdServer::Bidding
     }
     catch (const eh::Exception& ex)
     {
-      if (logger_)
+      if (logger_ && should_log_inventory_issue_())
       {
         Stream::Error ostr;
         ostr << "BiddingFrontendLogger::process_inventory_sample(): "
           "eh::Exception caught: " << ex.what();
-        logger_->log(ostr.str(), Logging::Logger::ERROR, ASPECT);
+        logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
       }
     }
   }
@@ -356,12 +468,12 @@ namespace AdServer::Bidding
     }
     catch (const eh::Exception& ex)
     {
-      if (logger_)
+      if (logger_ && should_log_inventory_issue_())
       {
         Stream::Error ostr;
         ostr << "BiddingFrontendLogger::process_bid_price_event(): "
           "eh::Exception caught: " << ex.what();
-        logger_->log(ostr.str(), Logging::Logger::ERROR, ASPECT);
+        logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
       }
     }
   }
@@ -371,7 +483,7 @@ namespace AdServer::Bidding
   {
     try
     {
-      inventory_effective_rate_ = read_rate_override_(inventory_sample_rate_);
+      reload_inventory_controls_();
       bid_price_.reload();
 
       const Generics::Time now = Generics::Time::get_time_of_day();
@@ -382,11 +494,12 @@ namespace AdServer::Bidding
     }
     catch (const eh::Exception& ex)
     {
-      if (logger_)
+      if (logger_ && should_log_inventory_issue_())
       {
         Stream::Error ostr;
-        ostr << "BiddingFrontendLogger::flush_logs_(): eh::Exception caught: " << ex.what();
-        logger_->log(ostr.str(), Logging::Logger::ERROR, ASPECT);
+        ostr << "BiddingFrontendLogger::flush_logs_(): eh::Exception caught: "
+          << ex.what();
+        logger_->log(ostr.str(), Logging::Logger::WARNING, ASPECT);
       }
 
       return Generics::Time::get_time_of_day() + RESCHEDULE_AFTER_ERROR;

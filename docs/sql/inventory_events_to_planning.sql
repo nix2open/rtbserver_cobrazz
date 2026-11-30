@@ -53,17 +53,18 @@ GROUP BY
   deal_id,
   bidfloor_cur;
 
--- L0 control from same sample day is NOT 100%; for control use FE counters or
--- full_audit tier. Optional coarse insert for ops visibility:
-INSERT INTO default.inventory_control_daily
-SELECT
-  event_date,
-  ssp_id,
-  inventory_type,
-  country,
-  ad_format,
-  sumState(toUInt64(toUInt64(1) / greatest(sample_rate, 0.000001))) AS bid_requests,
-  uniqCombined64State(uid_hash) AS uniq_users
-FROM default.inventory_events_sample
-WHERE event_date = {day:Date}
-GROUP BY event_date, ssp_id, inventory_type, country, ad_format;
+-- DO NOT treat the block below as L0 control (§5.2.4).
+-- Extrapolated sample ≠ 100% control; drift checks would be circular.
+-- Keep for ops visibility only; real control needs FE L0 counters / full_audit.
+-- INSERT INTO default.inventory_control_daily
+-- SELECT
+--   event_date,
+--   ssp_id,
+--   inventory_type,
+--   country,
+--   ad_format,
+--   toUInt64(count() / greatest(any(sample_rate), 0.000001)) AS bid_requests,
+--   uniqCombined64State(uid_hash) AS uniq_users
+-- FROM default.inventory_events_sample
+-- WHERE event_date = {day:Date}
+-- GROUP BY event_date, ssp_id, inventory_type, country, ad_format;

@@ -754,7 +754,9 @@ namespace AdServer::Bidding
             // bidrequest.id and not the slot-level request_id.
             try
             {
-              if (BidPrice::Controller* bid_price = bid_frontend_->bid_price())
+              // Kill-switch / off: skip evaluate entirely (no lock, no model).
+              BidPrice::Controller* bid_price = bid_frontend_->bid_price();
+              if (bid_price != nullptr && !bid_price->disabled())
               {
                 Stream::Error rid_ostr;
                 rid_ostr << GrpcAlgs::unpack_request_id(

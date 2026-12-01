@@ -31,6 +31,7 @@ if command -v clickhouse-client >/dev/null 2>&1; then
   CH_HOST=localhost
 fi
 
+# Influx 192.168.10.144 is often unreachable from hub/CH — metrics go to ClickHouse.
 python3 "$TRAIN_PY" \
   --clickhouse-host "$CH_HOST" \
   --days "$DAYS" \
@@ -38,6 +39,7 @@ python3 "$TRAIN_PY" \
   --out "$OUT" \
   --metrics-json "$METRICS" \
   --model-version "$STAMP" \
+  --skip-influx \
   $FORCE_FLAG
 
 if [[ ! -f "$OUT" ]]; then

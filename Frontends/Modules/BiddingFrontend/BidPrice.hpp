@@ -130,10 +130,11 @@ namespace AdServer::Bidding::BidPrice
   evaluate(const Config& config, const Input& input, bool disabled) noexcept;
 
   // Hot-reloadable controller: disable file + bid_price.json + model.
+  // Hot path (evaluate) never does disk IO and only copies shared_ptr snapshots.
   class Controller
   {
   public:
-    Controller() = default;
+    Controller();
 
     void
     reload() noexcept;
@@ -156,8 +157,8 @@ namespace AdServer::Bidding::BidPrice
 
   private:
     mutable std::mutex lock_;
-    Config config_;
-    Model model_;
+    std::shared_ptr<const Config> config_;
+    std::shared_ptr<const Model> model_;
     bool disabled_ = false;
     std::uint64_t config_mtime_ns_ = 0;
     std::uint64_t model_mtime_ns_ = 0;

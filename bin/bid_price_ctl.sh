@@ -2,7 +2,7 @@
 # Bid-price ops control (no rebuild / no service restart required).
 #
 # Kill-switch and modes are hot-reloaded by FCGIRtbServer:
-#   /opt/foros/server/var/run/bid_price.disable  → global off (no evaluate / no log)
+#   /opt/foros/server/var/run/bid_price.disable  → global off (ssv696+: skip evaluate)
 #   /opt/foros/server/etc/bid_price.json         → per-source mode/percent
 #
 # Default in package example is default_mode=off and empty sources → no processing.

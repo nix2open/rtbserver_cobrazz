@@ -1036,25 +1036,63 @@ namespace AdServer::Bidding::BidPrice
     return best_price;
   }
 
+  Controller::Controller()
+    : config_(std::make_shared<const Config>()),
+      model_(std::make_shared<const Model>())
+  {
+  }
+
   void
   Controller::reload() noexcept
   {
     const bool disabled_now = file_exists_(DISABLE_FILE);
     const std::uint64_t mtime = file_mtime_ns_(CONFIG_FILE);
     const std::uint64_t model_mtime = file_mtime_ns_(MODEL_FILE);
+
+    bool was_disabled = false;
+    bool need_config = false;
+    bool need_model = false;
+    {
+      std::lock_guard<std::mutex> lock(lock_);
+      was_disabled = disabled_;
+      disabled_ = disabled_now;
+      need_config = disabled_now || was_disabled || (mtime != config_mtime_ns_);
+      need_model = (model_mtime != model_mtime_ns_);
+    }
+
+    // Disk IO stays off the evaluate hot path (logger timer calls reload).
+    std::shared_ptr<const Config> new_config;
+    if (need_config)
+    {
+      new_config = std::make_shared<const Config>(
+        disabled_now ? Config() : load_config_file_());
+    }
+    std::shared_ptr<const Model> new_model;
+    if (need_model)
+    {
+      auto loaded = std::make_shared<Model>();
+      if (model_mtime == 0 || !loaded->load_json_file(MODEL_FILE))
+      {
+        loaded->clear();
+      }
+      new_model = std::move(loaded);
+    }
+
+    if (!new_config && !new_model)
+    {
+      return;
+    }
+
     std::lock_guard<std::mutex> lock(lock_);
     disabled_ = disabled_now;
-    if (mtime != config_mtime_ns_)
+    if (new_config)
     {
-      config_ = disabled_now ? Config() : load_config_file_();
+      config_ = std::move(new_config);
       config_mtime_ns_ = mtime;
     }
-    if (model_mtime != model_mtime_ns_)
+    if (new_model)
     {
-      if (model_mtime == 0 || !model_.load_json_file(MODEL_FILE))
-      {
-        model_.clear();
-      }
+      model_ = std::move(new_model);
       model_mtime_ns_ = model_mtime;
     }
   }
@@ -1062,6 +1100,10 @@ namespace AdServer::Bidding::BidPrice
   bool
   Controller::disabled() const noexcept
   {
+    if (file_exists_(DISABLE_FILE))
+    {
+      return true;
+    }
     std::lock_guard<std::mutex> lock(lock_);
     return disabled_;
   }
@@ -1069,51 +1111,46 @@ namespace AdServer::Bidding::BidPrice
   Config
   Controller::config() const noexcept
   {
-    std::lock_guard<std::mutex> lock(lock_);
-    return config_;
+    std::shared_ptr<const Config> snap;
+    {
+      std::lock_guard<std::mutex> lock(lock_);
+      snap = config_;
+    }
+    return snap ? *snap : Config();
   }
 
   Decision
   Controller::evaluate(const Input& input) noexcept
   {
-    const bool disabled_now = file_exists_(DISABLE_FILE);
-    Config snap;
-    Model model_snap;
+    // Kill-switch: no lock, no model copy, no recommend.
+    if (file_exists_(DISABLE_FILE))
+    {
+      return BidPrice::evaluate(Config{}, input, true);
+    }
+
+    std::shared_ptr<const Config> snap;
+    std::shared_ptr<const Model> model_snap;
     {
       std::lock_guard<std::mutex> lock(lock_);
-      disabled_ = disabled_now;
-      if (!disabled_now)
-      {
-        const std::uint64_t config_mtime = file_mtime_ns_(CONFIG_FILE);
-        if (config_mtime != config_mtime_ns_)
-        {
-          config_ = load_config_file_();
-          config_mtime_ns_ = config_mtime;
-        }
-        const std::uint64_t model_mtime = file_mtime_ns_(MODEL_FILE);
-        if (model_mtime != model_mtime_ns_)
-        {
-          if (model_mtime == 0 || !model_.load_json_file(MODEL_FILE))
-          {
-            model_.clear();
-          }
-          model_mtime_ns_ = model_mtime;
-        }
-      }
       snap = config_;
       model_snap = model_;
     }
-    Input in = input;
-    if (!in.model_price.has_value() && model_snap.loaded())
+    if (!snap)
     {
-      const SourceSettings settings = resolve_source(snap, in.source_id);
+      snap = std::make_shared<const Config>();
+    }
+
+    Input in = input;
+    if (!in.model_price.has_value() && model_snap && model_snap->loaded())
+    {
+      const SourceSettings settings = resolve_source(*snap, in.source_id);
       if (settings.mode != Mode::Off && settings.percent > 0)
       {
-        in.model_price = model_snap.recommend(
-          snap, settings.mode, in.source_id, in.original_price, in.bidfloor);
+        in.model_price = model_snap->recommend(
+          *snap, settings.mode, in.source_id, in.original_price, in.bidfloor);
       }
     }
-    return BidPrice::evaluate(snap, in, disabled_now);
+    return BidPrice::evaluate(*snap, in, false);
   }
 
   void
@@ -1125,12 +1162,20 @@ namespace AdServer::Bidding::BidPrice
     }
     const std::uint64_t now =
       static_cast<std::uint64_t>(Generics::Time::get_time_of_day().tv_sec);
-    std::lock_guard<std::mutex> lock(lock_);
-    auto& slot = rates_[std::string(source_id)];
+    SourceRate* slot = nullptr;
+    {
+      std::lock_guard<std::mutex> lock(lock_);
+      auto& ptr = rates_[std::string(source_id)];
+      if (!ptr)
+      {
+        ptr = std::make_unique<SourceRate>();
+        ptr->window_start_sec.store(now, std::memory_order_relaxed);
+      }
+      slot = ptr.get();
+    }
     if (!slot)
     {
-      slot = std::make_unique<SourceRate>();
-      slot->window_start_sec.store(now, std::memory_order_relaxed);
+      return;
     }
     const std::uint64_t start =
       slot->window_start_sec.load(std::memory_order_relaxed);

@@ -183,6 +183,98 @@ namespace
     expect(d.reason == "shadow", "shadow without model");
     expect(d.sent_price == d.original_price, "shadow keeps original in JSON path");
   }
+
+  void
+  test_margin_shades_below()
+  {
+    BP::Config cfg;
+    cfg.default_mode = BP::Mode::Margin;
+    cfg.default_percent = 100;
+    cfg.max_shade = 0.30;
+
+    BP::Input in;
+    in.request_id = "req-margin";
+    in.source_id = "adr";
+    in.auction_type = 1;
+    in.bidfloor_cur = "RUB";
+    in.bid_currency = "RUB";
+    in.bidfloor = 1.0;
+    in.original_price = 10.0;
+    in.model_price = 7.0;
+
+    const BP::Decision d = BP::evaluate(cfg, in, false);
+    expect(d.change_price, "margin below original must change");
+    expect(d.reason == "shaded", "margin shade reason");
+    expect(d.sent_price == 7.0, "margin sends model price");
+  }
+
+  void
+  test_margin_keeps_when_model_higher()
+  {
+    BP::Config cfg;
+    cfg.default_mode = BP::Mode::Margin;
+    cfg.default_percent = 100;
+
+    BP::Input in;
+    in.request_id = "req-kept";
+    in.source_id = "adr";
+    in.auction_type = 1;
+    in.bidfloor_cur = "RUB";
+    in.bid_currency = "RUB";
+    in.original_price = 10.0;
+    in.model_price = 12.0;
+
+    const BP::Decision d = BP::evaluate(cfg, in, false);
+    expect(!d.change_price, "margin must not raise");
+    expect(d.reason == "kept", "margin keep reason");
+    expect(d.sent_price == 10.0, "margin keeps original");
+  }
+
+  void
+  test_margin_respects_max_shade()
+  {
+    BP::Config cfg;
+    cfg.default_mode = BP::Mode::Margin;
+    cfg.default_percent = 100;
+    cfg.max_shade = 0.30;
+
+    BP::Input in;
+    in.request_id = "req-shade-floor";
+    in.source_id = "adr";
+    in.auction_type = 1;
+    in.bidfloor_cur = "RUB";
+    in.bid_currency = "RUB";
+    in.bidfloor = 1.0;
+    in.original_price = 10.0;
+    in.model_price = 1.0; // would be 10% of original without max_shade
+
+    const BP::Decision d = BP::evaluate(cfg, in, false);
+    expect(d.change_price, "still shades");
+    expect(std::fabs(d.sent_price - 7.0) < 1e-9, "not below original*(1-max_shade)");
+  }
+
+  void
+  test_optimal_can_raise()
+  {
+    BP::Config cfg;
+    cfg.default_mode = BP::Mode::Optimal;
+    cfg.default_percent = 100;
+    cfg.max_uplift = 0.15;
+
+    BP::Input in;
+    in.request_id = "req-raise";
+    in.source_id = "adr";
+    in.auction_type = 1;
+    in.bidfloor_cur = "RUB";
+    in.bid_currency = "RUB";
+    in.original_price = 10.0;
+    in.model_price = 12.0;
+
+    const BP::Decision d = BP::evaluate(cfg, in, false);
+    expect(d.change_price, "optimal may raise");
+    expect(d.reason == "raised", "optimal raise reason");
+    expect(std::fabs(d.sent_price - 11.5) < 1e-9, "capped by max_uplift");
+  }
 }
 
 int
@@ -199,6 +291,10 @@ main()
     test_percent_100_all_treated();
     test_at2_not_first_price();
     test_shadow_treated();
+    test_margin_shades_below();
+    test_margin_keeps_when_model_higher();
+    test_margin_respects_max_shade();
+    test_optimal_can_raise();
     std::cout << "BidPriceTest: OK" << std::endl;
     return 0;
   }

@@ -1,0 +1,100 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "title": "Holdout AUC (global)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT event_time AS time, auc FROM default.bid_price_model_metrics WHERE source_id = '' AND $__timeFilter(event_time) ORDER BY event_time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0.4,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.55 },
+              { "color": "green", "value": 0.65 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Logloss / Brier (global)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT event_time AS time, logloss, brier FROM default.bid_price_model_metrics WHERE source_id = '' AND $__timeFilter(event_time) ORDER BY event_time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Predicted shade share + mean relative shade",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT event_time AS time, shade_share, mean_rel_shade FROM default.bid_price_model_metrics WHERE source_id = '' AND $__timeFilter(event_time) ORDER BY event_time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Per-source AUC",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT event_time AS time, source_id, auc FROM default.bid_price_model_metrics WHERE source_id != '' AND $__timeFilter(event_time) ORDER BY event_time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Gate / installed",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "${DS_CLICKHOUSE}" },
+      "targets": [
+        {
+          "rawSql": "SELECT event_time AS time, gate_ok, installed FROM default.bid_price_model_metrics WHERE source_id = '' AND $__timeFilter(event_time) ORDER BY event_time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "How to wire",
+      "type": "text",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 16 },
+      "options": {
+        "mode": "markdown",
+        "content": "## Datasource\nClickHouse `click00` / DB `default` / table `bid_price_model_metrics`.\n\n## Pipeline\n`bid_price_retrain.sh` daily → trains → writes metrics → fans out `bid_price_model.bin` to FE (hot reload).\n\n## Shadow\nKeep `bid_price.json` in `shadow` to log `model_price` without changing bids.\n\n## Live check\n```sql\nSELECT event_time, model_version, source_id, auc, logloss,\n       shade_share, mean_rel_shade, gate_ok, installed\nFROM default.bid_price_model_metrics\nORDER BY event_time DESC LIMIT 50\n```"
+      }
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["bid-price", "model", "clickhouse"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30d", "to": "now" },
+  "title": "Bid Price Model Quality",
+  "uid": "bid-price-model-quality",
+  "version": 2
+}

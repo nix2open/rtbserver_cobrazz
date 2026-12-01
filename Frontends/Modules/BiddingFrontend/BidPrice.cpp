@@ -1,6 +1,8 @@
 #include "BidPrice.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -19,6 +21,8 @@ namespace AdServer::Bidding::BidPrice
   {
     const char DISABLE_FILE[] = "/opt/foros/server/var/run/bid_price.disable";
     const char CONFIG_FILE[] = "/opt/foros/server/etc/bid_price.json";
+    const char MODEL_FILE[] = "/opt/foros/server/etc/bid_price_model.bin";
+    constexpr double PRICE_EPS = 1e-9;
 
     bool
     file_exists_(const char* path) noexcept
@@ -691,9 +695,345 @@ namespace AdServer::Bidding::BidPrice
       return d;
     }
 
-    d.model_price = input.model_price;
-    d.reason = "shadow";
+    const double model = *input.model_price;
+    d.model_price = model;
+
+    if (settings.mode == Mode::Shadow)
+    {
+      d.reason = "shadow";
+      return d;
+    }
+
+    const double original = input.original_price;
+    const double shade_floor = original * (1.0 - config.max_shade);
+    const double uplift_cap = original * (1.0 + config.max_uplift);
+    double candidate = model;
+
+    if (settings.mode == Mode::Margin)
+    {
+      candidate = std::min(original, model);
+      candidate = std::max(candidate, shade_floor);
+    }
+    else if (settings.mode == Mode::Optimal)
+    {
+      candidate = std::min(std::max(model, shade_floor), uplift_cap);
+    }
+    else
+    {
+      d.reason = "off";
+      return d;
+    }
+
+    if (candidate + PRICE_EPS < input.bidfloor)
+    {
+      if (input.bidfloor <= original + PRICE_EPS)
+      {
+        candidate = input.bidfloor;
+      }
+      else
+      {
+        d.reason = "below_floor";
+        return d;
+      }
+    }
+
+    if (candidate <= PRICE_EPS)
+    {
+      d.reason = "bad_price";
+      return d;
+    }
+
+    if (settings.mode == Mode::Margin && candidate + PRICE_EPS >= original)
+    {
+      d.reason = "kept";
+      return d;
+    }
+
+    if (std::fabs(candidate - original) <= PRICE_EPS)
+    {
+      d.reason = "kept";
+      return d;
+    }
+
+    d.sent_price = candidate;
+    d.change_price = true;
+    d.reason = (candidate < original) ? "shaded" : "raised";
     return d;
+  }
+
+  bool
+  Model::loaded() const noexcept
+  {
+    return loaded_;
+  }
+
+  void
+  Model::clear() noexcept
+  {
+    loaded_ = false;
+    global_ = LogitParams{};
+    sources_.clear();
+  }
+
+  namespace
+  {
+    bool
+    parse_logit_object_(const std::string& text, LogitParams& out)
+    {
+      // Lightweight extract of three numeric fields from a JSON object snippet.
+      auto find_num = [&](const char* key, double& dest) -> bool {
+        const std::string needle = std::string("\"") + key + "\"";
+        const auto pos = text.find(needle);
+        if (pos == std::string::npos)
+        {
+          return false;
+        }
+        auto colon = text.find(':', pos + needle.size());
+        if (colon == std::string::npos)
+        {
+          return false;
+        }
+        std::size_t i = colon + 1;
+        while (i < text.size() && std::isspace(static_cast<unsigned char>(text[i])))
+        {
+          ++i;
+        }
+        std::size_t j = i;
+        if (j < text.size() && (text[j] == '-' || text[j] == '+'))
+        {
+          ++j;
+        }
+        while (j < text.size() &&
+          (std::isdigit(static_cast<unsigned char>(text[j])) || text[j] == '.' ||
+            text[j] == 'e' || text[j] == 'E' || text[j] == '+' || text[j] == '-'))
+        {
+          ++j;
+        }
+        const std::string num = text.substr(i, j - i);
+        return parse_double_(num, dest);
+      };
+      LogitParams tmp;
+      if (!find_num("intercept", tmp.intercept) ||
+        !find_num("log_price", tmp.log_price) ||
+        !find_num("log_original", tmp.log_original))
+      {
+        return false;
+      }
+      out = tmp;
+      return true;
+    }
+
+    std::string
+    extract_object_after_key_(const std::string& text, const char* key)
+    {
+      const std::string needle = std::string("\"") + key + "\"";
+      const auto pos = text.find(needle);
+      if (pos == std::string::npos)
+      {
+        return {};
+      }
+      auto brace = text.find('{', pos + needle.size());
+      if (brace == std::string::npos)
+      {
+        return {};
+      }
+      int depth = 0;
+      for (std::size_t i = brace; i < text.size(); ++i)
+      {
+        if (text[i] == '{')
+        {
+          ++depth;
+        }
+        else if (text[i] == '}')
+        {
+          --depth;
+          if (depth == 0)
+          {
+            return text.substr(brace, i - brace + 1);
+          }
+        }
+      }
+      return {};
+    }
+  }
+
+  bool
+  Model::load_json_file(const char* path) noexcept
+  {
+    clear();
+    try
+    {
+      std::ifstream in(path);
+      if (!in)
+      {
+        return false;
+      }
+      std::ostringstream oss;
+      oss << in.rdbuf();
+      const std::string text = oss.str();
+      if (text.find("\"price_logit\"") == std::string::npos)
+      {
+        return false;
+      }
+      const std::string global_obj = extract_object_after_key_(text, "global");
+      if (!global_obj.empty())
+      {
+        if (!parse_logit_object_(global_obj, global_))
+        {
+          return false;
+        }
+      }
+      const std::string sources_obj = extract_object_after_key_(text, "sources");
+      if (!sources_obj.empty())
+      {
+        // Iterate "name": { ... } pairs inside sources object.
+        std::size_t i = 1;
+        while (i + 1 < sources_obj.size())
+        {
+          while (i < sources_obj.size() && sources_obj[i] != '"')
+          {
+            if (sources_obj[i] == '}')
+            {
+              break;
+            }
+            ++i;
+          }
+          if (i >= sources_obj.size() || sources_obj[i] != '"')
+          {
+            break;
+          }
+          ++i;
+          std::size_t name_end = i;
+          while (name_end < sources_obj.size() && sources_obj[name_end] != '"')
+          {
+            ++name_end;
+          }
+          if (name_end >= sources_obj.size())
+          {
+            break;
+          }
+          const std::string name = sources_obj.substr(i, name_end - i);
+          auto brace = sources_obj.find('{', name_end);
+          if (brace == std::string::npos)
+          {
+            break;
+          }
+          int depth = 0;
+          std::size_t end = brace;
+          for (; end < sources_obj.size(); ++end)
+          {
+            if (sources_obj[end] == '{')
+            {
+              ++depth;
+            }
+            else if (sources_obj[end] == '}')
+            {
+              --depth;
+              if (depth == 0)
+              {
+                break;
+              }
+            }
+          }
+          if (end >= sources_obj.size())
+          {
+            break;
+          }
+          const std::string block = sources_obj.substr(brace, end - brace + 1);
+          LogitParams params;
+          if (parse_logit_object_(block, params))
+          {
+            sources_[name] = params;
+          }
+          i = end + 1;
+        }
+      }
+      loaded_ = true;
+      return true;
+    }
+    catch (...)
+    {
+      clear();
+      return false;
+    }
+  }
+
+  double
+  Model::p_win(
+    std::string_view source_id,
+    double price,
+    double original_price) const noexcept
+  {
+    if (!loaded_ || price <= PRICE_EPS || original_price <= PRICE_EPS)
+    {
+      return 0.0;
+    }
+    LogitParams p = global_;
+    if (!source_id.empty())
+    {
+      const auto it = sources_.find(std::string(source_id));
+      if (it != sources_.end())
+      {
+        p = it->second;
+      }
+    }
+    const double z = p.intercept + p.log_price * std::log(price) +
+      p.log_original * std::log(original_price);
+    if (z >= 30.0)
+    {
+      return 1.0;
+    }
+    if (z <= -30.0)
+    {
+      return 0.0;
+    }
+    return 1.0 / (1.0 + std::exp(-z));
+  }
+
+  std::optional<double>
+  Model::recommend(
+    const Config& config,
+    Mode mode,
+    std::string_view source_id,
+    double original_price,
+    double bidfloor) const noexcept
+  {
+    if (!loaded_ || original_price <= PRICE_EPS)
+    {
+      return std::nullopt;
+    }
+    const double u_min = -std::max(0.0, config.max_shade);
+    const double u_max = (mode == Mode::Margin) ? 0.0 : std::max(0.0, config.max_uplift);
+    double best_price = original_price;
+    double best_score = -1e300;
+    bool any = false;
+    const double base_p = p_win(source_id, original_price, original_price);
+    for (double u = u_min; u <= u_max + 1e-12; u += 0.05)
+    {
+      const double price = original_price * (1.0 + u);
+      if (price + PRICE_EPS < bidfloor || price <= PRICE_EPS)
+      {
+        continue;
+      }
+      const double pw = p_win(source_id, price, original_price);
+      // Do not propose shades that crush predicted WR too hard vs baseline.
+      if (pw + PRICE_EPS < base_p * 0.85)
+      {
+        continue;
+      }
+      const double score = pw * (original_price - price);
+      if (!any || score > best_score)
+      {
+        best_score = score;
+        best_price = price;
+        any = true;
+      }
+    }
+    if (!any)
+    {
+      return std::nullopt;
+    }
+    return best_price;
   }
 
   void
@@ -701,6 +1041,7 @@ namespace AdServer::Bidding::BidPrice
   {
     const bool disabled_now = file_exists_(DISABLE_FILE);
     const std::uint64_t mtime = file_mtime_ns_(CONFIG_FILE);
+    const std::uint64_t model_mtime = file_mtime_ns_(MODEL_FILE);
     std::lock_guard<std::mutex> lock(lock_);
     disabled_ = disabled_now;
     if (mtime != config_mtime_ns_)
@@ -708,9 +1049,13 @@ namespace AdServer::Bidding::BidPrice
       config_ = disabled_now ? Config() : load_config_file_();
       config_mtime_ns_ = mtime;
     }
-    else if (disabled_now)
+    if (model_mtime != model_mtime_ns_)
     {
-      // Keep last config in memory; evaluate() checks disabled_ separately.
+      if (model_mtime == 0 || !model_.load_json_file(MODEL_FILE))
+      {
+        model_.clear();
+      }
+      model_mtime_ns_ = model_mtime;
     }
   }
 
@@ -733,21 +1078,42 @@ namespace AdServer::Bidding::BidPrice
   {
     const bool disabled_now = file_exists_(DISABLE_FILE);
     Config snap;
+    Model model_snap;
     {
       std::lock_guard<std::mutex> lock(lock_);
       disabled_ = disabled_now;
       if (!disabled_now)
       {
-        const std::uint64_t mtime = file_mtime_ns_(CONFIG_FILE);
-        if (mtime != config_mtime_ns_)
+        const std::uint64_t config_mtime = file_mtime_ns_(CONFIG_FILE);
+        if (config_mtime != config_mtime_ns_)
         {
           config_ = load_config_file_();
-          config_mtime_ns_ = mtime;
+          config_mtime_ns_ = config_mtime;
+        }
+        const std::uint64_t model_mtime = file_mtime_ns_(MODEL_FILE);
+        if (model_mtime != model_mtime_ns_)
+        {
+          if (model_mtime == 0 || !model_.load_json_file(MODEL_FILE))
+          {
+            model_.clear();
+          }
+          model_mtime_ns_ = model_mtime;
         }
       }
       snap = config_;
+      model_snap = model_;
     }
-    return BidPrice::evaluate(snap, input, disabled_now);
+    Input in = input;
+    if (!in.model_price.has_value() && model_snap.loaded())
+    {
+      const SourceSettings settings = resolve_source(snap, in.source_id);
+      if (settings.mode != Mode::Off && settings.percent > 0)
+      {
+        in.model_price = model_snap.recommend(
+          snap, settings.mode, in.source_id, in.original_price, in.bidfloor);
+      }
+    }
+    return BidPrice::evaluate(snap, in, disabled_now);
   }
 
   void

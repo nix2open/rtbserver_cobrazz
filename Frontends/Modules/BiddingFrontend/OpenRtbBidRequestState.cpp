@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <cstring>
 #include <string_view>
 #include <utility>
@@ -747,8 +748,8 @@ namespace AdServer::Bidding
               sum_pub_ecpm,
               CampaignSvcs::RevenueDecimal(false, 100, 0));
 
-            // Bid-price service (docs/BID_PRICE_SPEC.md). Phase 1: log only,
-            // never change seatbid.bid.price. Yandex path below is untouched.
+            // Bid-price service (docs/BID_PRICE_SPEC.md). Shadow keeps original;
+            // margin/optimal may lower/raise seatbid.bid.price. Yandex untouched.
             // Join key = creative RequestId (RImpression / track), not OpenRTB
             // bidrequest.id and not the slot-level request_id.
             try
@@ -772,9 +773,37 @@ namespace AdServer::Bidding
                 bp_in.bidfloor =
                   ::strtod(slot_it->min_cpm_price.str().c_str(), nullptr);
                 bp_in.original_price = original_price;
-                bp_in.model_price = std::nullopt;
 
                 const BidPrice::Decision decision = bid_price->evaluate(bp_in);
+                if (decision.change_price)
+                {
+                  char price_buf[64];
+                  std::snprintf(
+                    price_buf,
+                    sizeof(price_buf),
+                    "%.8f",
+                    decision.sent_price);
+                  CampaignSvcs::RevenueDecimal shaded(price_buf);
+                  if (decision.reason == "raised")
+                  {
+                    CampaignSvcs::RevenueDecimal capped = shaded;
+                    // Re-apply account CPM cap after uplift (spec §4 optimal).
+                    CampaignSvcs::RevenueDecimal ecpm =
+                      CampaignSvcs::RevenueDecimal::mul(
+                        capped,
+                        CampaignSvcs::RevenueDecimal(false, 100, 0),
+                        Generics::DMR_FLOOR);
+                    bid_frontend_->limit_max_cpm_(
+                      ecpm, request_info.publisher_account_ids);
+                    capped = CampaignSvcs::RevenueDecimal::div(
+                      ecpm, CampaignSvcs::RevenueDecimal(false, 100, 0));
+                    openrtb_price = capped;
+                  }
+                  else
+                  {
+                    openrtb_price = shaded;
+                  }
+                }
                 if (decision.should_log &&
                   bid_price->should_write_log(bp_in.source_id, bp_in.request_id))
                 {
@@ -810,7 +839,8 @@ namespace AdServer::Bidding
                     *request_info.auction_type : -1;
                   params.bidfloor = bp_in.bidfloor;
                   params.original_price = decision.original_price;
-                  params.sent_price = decision.sent_price;
+                  params.sent_price =
+                    ::strtod(openrtb_price.str().c_str(), nullptr);
                   if (decision.model_price.has_value())
                   {
                     params.has_model_price = true;

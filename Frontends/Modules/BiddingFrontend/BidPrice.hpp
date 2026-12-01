@@ -47,7 +47,7 @@ namespace AdServer::Bidding::BidPrice
     std::string_view bid_currency;
     double bidfloor = 0;
     double original_price = 0;
-    // Phase 1: model not loaded; keep empty.
+    // If set, skips Model::recommend (tests / precomputed).
     std::optional<double> model_price;
   };
 
@@ -61,7 +61,50 @@ namespace AdServer::Bidding::BidPrice
     std::string bucket; // treated | holdout | ""
     std::string reason;
     bool should_log = false;
-    bool change_price = false; // false for phase 1 / shadow / guards
+    bool change_price = false; // true only for margin/optimal treated
+  };
+
+  // Logistic P(win|price) model (JSON at bid_price_model.bin path).
+  struct LogitParams
+  {
+    double intercept = 0;
+    double log_price = 0;
+    double log_original = 0;
+  };
+
+  class Model
+  {
+  public:
+    bool
+    loaded() const noexcept;
+
+    void
+    clear() noexcept;
+
+    // JSON: {"version":1,"type":"price_logit","global":{...},"sources":{"adr":{...}}}
+    // Each block: intercept, log_price, log_original.
+    bool
+    load_json_file(const char* path) noexcept;
+
+    double
+    p_win(
+      std::string_view source_id,
+      double price,
+      double original_price) const noexcept;
+
+    // Grid §6: max P(win)*(original-price) within shade/uplift by mode.
+    std::optional<double>
+    recommend(
+      const Config& config,
+      Mode mode,
+      std::string_view source_id,
+      double original_price,
+      double bidfloor) const noexcept;
+
+  private:
+    bool loaded_ = false;
+    LogitParams global_{};
+    std::unordered_map<std::string, LogitParams> sources_;
   };
 
   const char*
@@ -81,12 +124,12 @@ namespace AdServer::Bidding::BidPrice
   SourceSettings
   resolve_source(const Config& config, std::string_view source_id) noexcept;
 
-  // Pure decision for unit tests. Does not touch files or model.
-  // Phase 1 contract: never change_price; sent_price always == original_price.
+  // Pure decision for unit tests. Does not touch files.
+  // change_price only in margin/optimal when model_price is present.
   Decision
   evaluate(const Config& config, const Input& input, bool disabled) noexcept;
 
-  // Hot-reloadable controller: disable file + bid_price.json.
+  // Hot-reloadable controller: disable file + bid_price.json + model.
   class Controller
   {
   public:
@@ -114,8 +157,10 @@ namespace AdServer::Bidding::BidPrice
   private:
     mutable std::mutex lock_;
     Config config_;
+    Model model_;
     bool disabled_ = false;
     std::uint64_t config_mtime_ns_ = 0;
+    std::uint64_t model_mtime_ns_ = 0;
 
     struct SourceRate
     {

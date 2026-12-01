@@ -31,4 +31,11 @@ then
   echo "Can't copy file $SRC_PATH" >&2
 fi
 
+# Rate-limited TTL / disk-pressure cleanup of Out_* backups (best-effort).
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+CLEANUP_SCRIPT="${SCRIPT_DIR}/cleanup_log_backups.sh"
+if [ -x "$CLEANUP_SCRIPT" ]; then
+  "$CLEANUP_SCRIPT" >/dev/null 2>&1 || true
+fi
+
 exit $RESULT

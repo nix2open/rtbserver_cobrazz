@@ -1508,7 +1508,7 @@ iVDFanoCrMVIpQ59XWHkzdFmoHXHBV7oibVjGSO7ULSQ7MJ1Nz51phuDJSgAIU7A
         <serviceGroup descriptor="AdCluster/BackendSubCluster/LogProcessing" name="LogProcessing">
           <configuration><configuration:logProcessing>
               <configuration:syncLogs>
-                <configuration:fileTransferring file_check_period="30" content_check_period="300" internal_content_check_period="300" host_check_period="120" logs_backup="disable"/>
+                <configuration:fileTransferring file_check_period="30" content_check_period="300" internal_content_check_period="300" host_check_period="120" logs_backup="exclude RequestBasicChannels"/>
               </configuration:syncLogs>
             </configuration:logProcessing></configuration>
         </serviceGroup>

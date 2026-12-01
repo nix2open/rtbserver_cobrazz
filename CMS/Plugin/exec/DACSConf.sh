@@ -77,6 +77,11 @@ cp $EXEC/copy_and_backup.sh $OUT_DIR/../copy_and_backup.sh
 
 let "EXIT_CODE|=$?"
 
+cp $EXEC/cleanup_log_backups.sh $OUT_DIR/../cleanup_log_backups.sh
+chmod a+x $OUT_DIR/../cleanup_log_backups.sh
+
+let "EXIT_CODE|=$?"
+
 cp $EXEC/rsync_immutable.sh $OUT_DIR/../rsync_immutable.sh
 
 let "EXIT_CODE|=$?"

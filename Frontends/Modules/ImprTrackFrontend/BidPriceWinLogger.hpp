@@ -3,10 +3,12 @@
 #include <string>
 #include <string_view>
 
+#include <Generics/ActiveObject.hpp>
 #include <Generics/CompositeActiveObject.hpp>
 #include <Generics/Scheduler.hpp>
 #include <Generics/TaskRunner.hpp>
 #include <Logger/Logger.hpp>
+#include <ReferenceCounting/AtomicImpl.hpp>
 #include <ReferenceCounting/SmartPtr.hpp>
 
 #include <LogCommons/BidPriceWin.hpp>
@@ -17,7 +19,8 @@ namespace AdServer::ImprTrack
   // Async BidPriceWin CSV writer for OpenRTB notice/impression confirms.
   class BidPriceWinLogger:
     public Generics::CompositeActiveObject,
-    public ReferenceCounting::AtomicImpl
+    public virtual Generics::RefCountableActiveObject,
+    public virtual ReferenceCounting::AtomicImpl
   {
   public:
     BidPriceWinLogger(

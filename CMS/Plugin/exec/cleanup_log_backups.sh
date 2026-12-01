@@ -6,7 +6,7 @@
 #
 # Env overrides:
 #   LOG_BACKUP_ROOT            default /opt/foros/server/var/log
-#   LOG_BACKUP_TTL_DAYS        default 15
+#   LOG_BACKUP_TTL_DAYS        default 35
 #   LOG_BACKUP_DISK_PCT        default 90 (trigger when df Use% >= this)
 #   LOG_BACKUP_MIN_AVAIL_GB    default 40 (also trigger when avail < this)
 #   LOG_BACKUP_TARGET_PCT      default 85 (stop pressure cleanup at Use% <= this)
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 ROOT="${LOG_BACKUP_ROOT:-/opt/foros/server/var/log}"
-TTL_DAYS="${LOG_BACKUP_TTL_DAYS:-15}"
+TTL_DAYS="${LOG_BACKUP_TTL_DAYS:-35}"
 DISK_PCT="${LOG_BACKUP_DISK_PCT:-90}"
 MIN_AVAIL_GB="${LOG_BACKUP_MIN_AVAIL_GB:-40}"
 TARGET_PCT="${LOG_BACKUP_TARGET_PCT:-85}"

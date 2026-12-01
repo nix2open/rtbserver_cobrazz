@@ -1,10 +1,12 @@
 #include "BidPriceWinLogger.hpp"
+
 #include <functional>
-#include <Stream/MemoryStream.hpp>
 
 #include <sys/stat.h>
 
+#include <Commons/DelegateTaskGoal.hpp>
 #include <Generics/Time.hpp>
+#include <Stream/MemoryStream.hpp>
 
 namespace AdServer::ImprTrack
 {

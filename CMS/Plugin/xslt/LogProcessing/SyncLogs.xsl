@@ -1391,6 +1391,15 @@
                   select="$http-frontend-hosts"/></xsl:attribute>
               </cfg:hosts>
             </cfg:Route>
+            <cfg:Route type="RoundRobin">
+              <!-- Always .ram leaf name (disk dir on Track; not shared ramfs). -->
+              <cfg:files destination="/BidPriceWin"
+                source="FCGITrackServer/Out/BidPriceWin.ram/BidPriceWin_*"/>
+              <cfg:hosts destination="-non-used-hostname">
+                <xsl:attribute name="source"><xsl:value-of
+                  select="$http-frontend-hosts"/></xsl:attribute>
+              </cfg:hosts>
+            </cfg:Route>
           </xsl:if>
 
           <cfg:Route type="RoundRobin">

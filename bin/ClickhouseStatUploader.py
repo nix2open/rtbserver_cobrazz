@@ -242,6 +242,17 @@ MIGRATIONS = (
     "ALTER TABLE RPostImpression ADD COLUMN IF NOT EXISTS visibility_timestamp "
     "SimpleAggregateFunction(any, Nullable(DateTime('UTC')))",
   ),
+  Migration(
+    4,
+    'bid_price_events_add_engine_version',
+    "ALTER TABLE bid_price_events ADD COLUMN IF NOT EXISTS engine_version "
+    "UInt16 DEFAULT 0 AFTER reason",
+  ),
+  Migration(
+    5,
+    'bid_price_events_ttl_60d',
+    "ALTER TABLE bid_price_events MODIFY TTL event_date + INTERVAL 60 DAY DELETE",
+  ),
 )
 
 
@@ -649,11 +660,27 @@ BID_PRICE_EVENTS_CREATE_TABLE_QUERY = (
   "percent UInt8 DEFAULT 0, "
   "bucket LowCardinality(String) DEFAULT '', "
   "reason LowCardinality(String) DEFAULT '', "
+  "engine_version UInt16 DEFAULT 0, "
   "won Int8 DEFAULT -1"
   ") ENGINE = MergeTree "
   "PARTITION BY toYYYYMMDD(event_date) "
   "ORDER BY (event_date, source_id, mode, request_id) "
-  "TTL event_date + INTERVAL 15 DAY DELETE "
+  "TTL event_date + INTERVAL 60 DAY DELETE "
+  "SETTINGS index_granularity = 8192"
+)
+
+BID_PRICE_WINS_CREATE_TABLE_QUERY = (
+  "CREATE TABLE IF NOT EXISTS bid_price_wins ("
+  "event_time DateTime('UTC'), "
+  "event_date Date MATERIALIZED toDate(event_time), "
+  "request_id String, "
+  "source_id LowCardinality(String) DEFAULT '', "
+  "win_price Float64 DEFAULT 0, "
+  "engine_version UInt16 DEFAULT 0"
+  ") ENGINE = MergeTree "
+  "PARTITION BY toYYYYMMDD(event_date) "
+  "ORDER BY (event_date, request_id) "
+  "TTL event_date + INTERVAL 60 DAY DELETE "
   "SETTINGS index_granularity = 8192"
 )
 
@@ -666,6 +693,16 @@ class BidPriceEventUploader(ClickhouseCsvUploader) :
       'bid_price_events',
       logger = logger,
       create_table_query = BID_PRICE_EVENTS_CREATE_TABLE_QUERY)
+
+
+class BidPriceWinUploader(ClickhouseCsvUploader) :
+  def __init__(self, config, logger = None) :
+    super().__init__(
+      config,
+      'BidPriceWinClickhouseAdapter.py',
+      'bid_price_wins',
+      logger = logger,
+      create_table_query = BID_PRICE_WINS_CREATE_TABLE_QUERY)
 
 
 class BidCostUploader(ClickhouseCsvUploader) :
@@ -1017,6 +1054,7 @@ def main() :
   processors['Geo'] = GeoUploader(config, logger = logger)
   processors['InventorySample'] = InventorySampleUploader(config, logger = logger)
   processors['BidPriceEvent'] = BidPriceEventUploader(config, logger = logger)
+  processors['BidPriceWin'] = BidPriceWinUploader(config, logger = logger)
   processors['BidCost'] = BidCostUploader(config, logger = logger)
   processors['SiteReferrerStats-2'] = SiteReferrerStatsUploader(config, logger = logger)
   channel_trigger_uploader = ChannelTriggerStatsUploader(config, logger = logger)

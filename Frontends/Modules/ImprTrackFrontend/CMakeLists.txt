@@ -1,4 +1,5 @@
 add_library(ImprTrackFrontend SHARED
+  BidPriceWinLogger.cpp
   ImprTrackMatchRequestState.cpp
   ImprTrackRequestState.cpp
   ImprTrackFrontend.cpp
@@ -9,6 +10,7 @@ target_link_libraries(ImprTrackFrontend
   PRIVATE
     Geoip
     Commons
+    LogCommons
     ChannelGrpcClient
     UserInfoClient
     UserInfoManagerGrpcClient

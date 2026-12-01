@@ -196,11 +196,11 @@
 
 `reason`: `off`, `holdout`, `shadow`, `kept`, `shaded`, `raised`, `deal`, `not_first_price`, `currency`, `below_floor`, `bad_price`, `no_model`, `inference_error`.
 
-Куда: SyncLogs → `click00.default.bid_price_events`, TTL **15 дней**.
+Куда: SyncLogs → `click00.default.bid_price_events`, TTL **60 дней**.
 
 Джойн победы (только офлайн, для меток модели и отложенных карточек UI): `won = 1`,
 если `request_id` есть в **`default.RImpression`** (канонический лог показов; не
-`RImpression_recent`). Джойн раз в час на hub, не на FE.
+`RImpression_recent`). Быстрый джойн по `bid_price_wins` каждые **1–5 мин** на hub; `RImpression` — только опциональный fallback (`BID_PRICE_WON_USE_RIMPRESSION=1`).
 
 `RImpression` часто опаздывает на **15–30+ минут** относительно бида. Это нормально
 для обучения модели (брать сутки/часы с уже заполненным `won`), но **не** годится
@@ -212,6 +212,29 @@
 Объём. Если OpenRTB-бидов такого source на хост **≤ 500/с** — писать 100% его treated и holdout. Если больше — писать детерминированный 10% отдельным хешем (`hash(request_id + ":log")`), плюс счётчики 100%. Хеш лога не совпадает с хешем бакета: иначе 10% оптимизации можно случайно вычеркнуть из лога. Решение бакета применяется ко всем бидам, семплится только запись.
 
 ---
+
+
+### 7.1 Быстрый win-лог `BidPriceWin` (контроль выкупа)
+
+`RImpression` не трогаем. Для реакции на выкуп — отдельный тонкий лог с Track.
+
+| | `BidPriceEvent` (бид, FE) | `BidPriceWin` (выкуп, Track) |
+|---|---|---|
+| Когда | OpenRTB bid response после evaluate | OpenRTB notice/imp с absolute `p` |
+| Обязательные поля | `request_id`, `original_price`, `sent_price` | `request_id`, `win_price` (CPM) |
+| Ещё | `source_id`, mode/bucket/reason, `at`, `engine_version` | `source_id`, `engine_version` |
+| Объём | только source с mode≠off | только OpenRTB + `RT_ABSOLUTE` |
+| TTL CH | **60 дней** | **60 дней** |
+| Out | `FCGIRtbServer/Out/BidPriceEvent.ram` | `FCGITrackServer/Out/BidPriceWin.ram` |
+
+`engine_version` — константа `BidPrice::ENGINE_VERSION` (сейчас `1`). Поднимать при смене контракта решения/признаков.
+
+Нагрузка на CH: win-строка ~5 полей, без URL/geo/каналов. Не писать Google/Yandex/share-price. Kill-switch: `/opt/foros/server/var/run/bid_price_win.disable`.
+
+Джойн (`bid_price_won_join.sh`): `won=1` если `request_id` есть в `bid_price_wins`; `won=0` после grace **10 минут** (не 3 часа). Cron: `*/5 * * * * root ...`.
+
+UI и контроль читают `bid_price_events` (цены до/после + `won`) и при необходимости `win_price` через join к `bid_price_wins` по `request_id`. Сырой `RImpression` UI не сканирует.
+
 
 ## 8. UI
 
@@ -281,7 +304,7 @@
 Сделать:
 
 1. Заливка лога в `bid_price_events`.
-2. Часовой джойн `won` по `request_id` против **`RImpression`** (с учётом лага 15–30+ мин; grace перед `won=0`).
+2. Джойн `won` по `request_id` против **`bid_price_wins`** каждые 1–5 мин (grace ~10 мин). `RImpression` — опциональный fallback, настройки RImpression не менять.
 3. UI §8 на `adbe05:3091` (или `adbe00:3091`, если `adbe05` недоступен) в режиме чтения. Пока режима `margin` нет, карточка «сохранили» пустая с подписью, таблица источников и ошибок уже живая. Win rate за «сегодня» может быть неполным из‑за лага показов — смотреть «вчера».
 
 Проверка:

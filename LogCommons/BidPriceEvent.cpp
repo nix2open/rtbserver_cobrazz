@@ -34,6 +34,7 @@ namespace AdServer::LogProcessing
     os << data.percent << ',';
     write_string_as_csv(os, data.bucket) << ',';
     write_string_as_csv(os, data.reason) << ',';
+    os << data.engine_version << ',';
     os << data.won;
     return os;
   }

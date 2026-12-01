@@ -30,6 +30,7 @@ namespace AdServer::LogProcessing
     unsigned long percent = 0;
     std::string bucket;
     std::string reason;
+    unsigned long engine_version = 0;
     long won = -1; // filled offline; FE leaves -1
   };
 
@@ -49,7 +50,7 @@ namespace AdServer::LogProcessing
     {
       return "Timestamp,RequestID,SourceID,TagID,Size,Format,Country,DeviceType,"
         "At,Bidfloor,OriginalPrice,ModelPrice,HasModelPrice,SentPrice,Mode,"
-        "Percent,Bucket,Reason,Won";
+        "Percent,Bucket,Reason,EngineVersion,Won";
     }
 
     static std::ostream&

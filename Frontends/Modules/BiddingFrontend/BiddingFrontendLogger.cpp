@@ -462,6 +462,7 @@ namespace AdServer::Bidding
       data.percent = params.percent;
       data.bucket.assign(params.bucket.data(), params.bucket.size());
       data.reason.assign(params.reason.data(), params.reason.size());
+      data.engine_version = params.engine_version;
       data.won = -1;
 
       bid_price_logger_->add_record(std::move(data));

@@ -37,6 +37,7 @@ add_library(LogCommons SHARED
   GeoLogger.cpp
   InventorySample.cpp
   BidPriceEvent.cpp
+  BidPriceWin.cpp
   KeywordHitStat.cpp
   LogCommons.cpp
   PageLoadsDailyStat.cpp

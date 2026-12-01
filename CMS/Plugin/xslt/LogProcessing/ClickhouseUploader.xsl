@@ -58,6 +58,7 @@
     "<xsl:value-of select="concat($workspace-root, '/log/Predictor/ResearchLogs/Geo')"/>",
     "<xsl:value-of select="concat($workspace-root, '/log/Predictor/ResearchLogs/InventorySample')"/>",
     "<xsl:value-of select="concat($workspace-root, '/log/Predictor/ResearchLogs/BidPriceEvent')"/>",
+    "<xsl:value-of select="concat($workspace-root, '/log/Predictor/ResearchLogs/BidPriceWin')"/>",
     "<xsl:value-of select="concat($workspace-root, '/log/Predictor/ResearchLogs/BidCost')"/>",
     "<xsl:value-of
       select="concat($workspace-root, '/log/Predictor/ResearchLogs/SiteReferrerStats')"/>",

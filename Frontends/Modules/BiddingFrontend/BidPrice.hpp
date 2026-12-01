@@ -11,6 +11,9 @@
 
 namespace AdServer::Bidding::BidPrice
 {
+  // Bump when decision / feature contract changes (logged on bid + win).
+  constexpr unsigned long ENGINE_VERSION = 1;
+
   enum class Mode
   {
     Off = 0,

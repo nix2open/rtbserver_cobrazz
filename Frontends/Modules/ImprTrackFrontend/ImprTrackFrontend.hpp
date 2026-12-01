@@ -15,6 +15,8 @@
 #include <Generics/CompositeActiveObject.hpp>
 #include <Generics/TaskRunner.hpp>
 
+#include "BidPriceWinLogger.hpp"
+
 #include <Commons/UserInfoManip.hpp>
 #include <Commons/Containers.hpp>
 #include <Commons/ExecutorPool.hpp>
@@ -235,6 +237,7 @@ namespace AdServer::ImprTrack
 
     Generics::StringHashAdapter track_template_file_;
     Generics::TaskRunner_var template_file_task_runner_;
+    BidPriceWinLogger_var bid_price_win_logger_;
     Commons::TextTemplateCachePtr template_files_;
   };
 }

@@ -1,4 +1,4 @@
--- Bid-price events (docs/BID_PRICE_SPEC.md §7). TTL 15 days.
+-- Bid-price decision events (docs/BID_PRICE_SPEC.md §7). TTL 60 days.
 CREATE TABLE IF NOT EXISTS default.bid_price_events
 (
   event_time DateTime('UTC'),
@@ -20,10 +20,11 @@ CREATE TABLE IF NOT EXISTS default.bid_price_events
   percent UInt8 DEFAULT 0,
   bucket LowCardinality(String) DEFAULT '',
   reason LowCardinality(String) DEFAULT '',
+  engine_version UInt16 DEFAULT 0,
   won Int8 DEFAULT -1
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMMDD(event_date)
 ORDER BY (event_date, source_id, mode, request_id)
-TTL event_date + INTERVAL 15 DAY DELETE
+TTL event_date + INTERVAL 60 DAY DELETE
 SETTINGS index_granularity = 8192;

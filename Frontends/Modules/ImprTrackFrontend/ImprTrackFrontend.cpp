@@ -1,4 +1,5 @@
 
+#include <cstdlib>
 #include <coroutine>
 #include <memory>
 #include <sstream>
@@ -23,6 +24,9 @@
 #include <unistd.h>
 
 #include "ImprTrackFrontend.hpp"
+#include "BidPriceWinLogger.hpp"
+#include <Frontends/Modules/BiddingFrontend/BidPrice.hpp>
+#include <CampaignSvcs/CampaignCommons/CampaignTypes.hpp>
 #include "ImprTrackRequestState.hpp"
 #include "ImprTrackMatchRequestState.hpp"
 
@@ -260,6 +264,17 @@ namespace AdServer::ImprTrack
           new Generics::TaskRunner(callback(), TEXT_TEMPLATE_LOAD_THREADS);
         add_child_object(template_file_task_runner_.in());
 
+        {
+          const std::string win_out =
+            "/opt/foros/server/var/log/FCGITrackServer/Out/BidPriceWin.ram";
+          bid_price_win_logger_ = new BidPriceWinLogger(
+            callback(),
+            logger(),
+            win_out,
+            Generics::Time(10)); // flush every 10s for fast control path
+          add_child_object(bid_price_win_logger_.in());
+        }
+
         template_files_ = std::make_shared<Commons::TextTemplateCache>(
           static_cast<unsigned long>(-1),
           template_file_task_runner_.in(),
@@ -435,6 +450,30 @@ namespace AdServer::ImprTrack
           }
 
           RequestInfo::CreativeList::const_iterator cr_it = request_info.creatives.begin();
+          // Thin bid-price win signal (OpenRTB absolute clearing only).
+          if (bid_price_win_logger_ &&
+            (request_info.request_type == CampaignSvcs::AR_OPENRTB ||
+              request_info.request_type == CampaignSvcs::AR_OPENRTB_WITH_CLICKURL) &&
+            request_info.pub_imp_revenue_type == CampaignSvcs::RT_ABSOLUTE)
+          {
+            const double win_price_cpm =
+              ::strtod(request_info.pub_imp_revenue.str().c_str(), nullptr) * 1000.0;
+            for (RequestIdList::const_iterator rit = request_info.request_ids.begin();
+              rit != request_info.request_ids.end();
+              ++rit)
+            {
+              Stream::Error rid_ostr;
+              rid_ostr << *rit;
+              const String::SubString rid = rid_ostr.str();
+              bid_price_win_logger_->process(
+                std::string_view(rid.data(), rid.size()),
+                std::string_view(
+                  request_info.source_id.data(), request_info.source_id.size()),
+                win_price_cpm,
+                AdServer::Bidding::BidPrice::ENGINE_VERSION);
+            }
+          }
+
           for (RequestIdList::const_iterator rit = request_info.request_ids.begin();
             rit != request_info.request_ids.end();
             ++rit)

@@ -115,6 +115,7 @@ namespace AdServer::Bidding
       bool has_model_price = false;
       double sent_price = 0;
       unsigned long percent = 0;
+      unsigned long engine_version = 0;
     };
 
     BiddingFrontendLogger(

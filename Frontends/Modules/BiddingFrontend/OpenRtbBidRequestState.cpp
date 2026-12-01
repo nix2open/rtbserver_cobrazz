@@ -823,6 +823,7 @@ namespace AdServer::Bidding
                     decision.bucket.data(), decision.bucket.size());
                   params.reason.assign(
                     decision.reason.data(), decision.reason.size());
+                  params.engine_version = BidPrice::ENGINE_VERSION;
                   bid_frontend_->process_bid_price_event(std::move(params));
                 }
               }

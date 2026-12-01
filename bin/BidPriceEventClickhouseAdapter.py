@@ -23,6 +23,7 @@ OUT_FIELDS = [
   'percent',
   'bucket',
   'reason',
+  'engine_version',
   'won',
 ]
 
@@ -45,9 +46,19 @@ def main(argv):
       header = next(reader, None)
       if not header:
         continue
+      # New header has EngineVersion before Won (20 cols). Old had 19.
+      has_engine = header and 'EngineVersion' in header
       for row in reader:
-        if len(row) < 19:
-          continue
+        if has_engine:
+          if len(row) < 20:
+            continue
+          engine_version = row[18] or '0'
+          won = row[19] if row[19] != '' else '-1'
+        else:
+          if len(row) < 19:
+            continue
+          engine_version = '0'
+          won = row[18] if row[18] != '' else '-1'
         writer.writerow([
           row[0],
           row[1],
@@ -67,7 +78,8 @@ def main(argv):
           row[15] or '0',
           row[16],
           row[17],
-          row[18] if row[18] != '' else '-1',
+          engine_version,
+          won,
         ])
   return 0
 

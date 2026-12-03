@@ -9,27 +9,38 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, ORJSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from pydantic import BaseModel
 
 from . import control
 from .ch import get_ch
 from .config import get_settings
+from .schemas import (
+  BidPriceConfigModel,
+  ConfigPutBody,
+  DisableBody,
+  KnobsResponse,
+  knobs_catalog,
+)
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
-app = FastAPI(title="Bid price UI", default_response_class=ORJSONResponse)
+app = FastAPI(
+  title="Bid price UI API",
+  description=(
+    "Observability + control for BidPrice on DSP FE.\n\n"
+    "Runtime recommend knobs live in `bid_price.json` "
+    "(`max_shade`, `max_uplift`, `min_wr_ratio`, `shade_step`) "
+    "and are edited via **PUT /api/control/config**. "
+    "Catalog: **GET /api/control/knobs**. "
+    "Interactive docs: `/docs` (Swagger UI), `/redoc`."
+  ),
+  version="1.1.0",
+  default_response_class=ORJSONResponse,
+  docs_url="/docs",
+  redoc_url="/redoc",
+  openapi_url="/openapi.json",
+)
 
 Scope = Literal["canary", "all"]
-
-
-class ConfigBody(BaseModel):
-  config: dict[str, Any]
-  scope: Scope = "canary"
-
-
-class DisableBody(BaseModel):
-  disabled: bool
-  scope: Scope = "canary"
 
 ERROR_REASONS = (
   "deal",
@@ -297,7 +308,17 @@ def _startup_seed() -> None:
     pass
 
 
-@app.get("/api/control/status")
+@app.get(
+  "/api/control/knobs",
+  response_model=KnobsResponse,
+  tags=["control"],
+  summary="Catalog of tunable bid_price.json knobs",
+)
+def control_knobs() -> KnobsResponse:
+  return knobs_catalog()
+
+
+@app.get("/api/control/status", tags=["control"])
 def control_status(
   scope: Scope = Query("all"),
   probe: bool = Query(True),
@@ -322,22 +343,31 @@ def control_status(
     raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.get("/api/control/config")
+@app.get(
+  "/api/control/config",
+  tags=["control"],
+  summary="Read local mirror of bid_price.json + kill-switch",
+)
 def get_control_config() -> dict[str, Any]:
   settings = get_settings()
   return {
     "config": control.read_local_config(settings),
     "disabled": control.read_local_disabled(settings),
     "allowed_modes": list(control.ALLOWED_MODES),
+    "knobs": knobs_catalog().model_dump(),
     "canary": settings.fe_canary,
   }
 
 
-@app.put("/api/control/config")
-def put_control_config(body: ConfigBody) -> dict[str, Any]:
+@app.put(
+  "/api/control/config",
+  tags=["control"],
+  summary="Validate, save, and fan-out bid_price.json",
+)
+def put_control_config(body: ConfigPutBody) -> dict[str, Any]:
   settings = get_settings()
   try:
-    cfg = control.validate_config(body.config)
+    cfg = control.validate_config(body.config.model_dump(mode="python"))
   except ValueError as exc:
     raise HTTPException(status_code=400, detail=str(exc)) from exc
   try:
@@ -346,7 +376,11 @@ def put_control_config(body: ConfigBody) -> dict[str, Any]:
     raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.post("/api/control/disable")
+@app.post(
+  "/api/control/disable",
+  tags=["control"],
+  summary="Fan-out bid_price kill-switch on FE",
+)
 def post_control_disable(body: DisableBody) -> dict[str, Any]:
   settings = get_settings()
   try:
@@ -355,7 +389,16 @@ def post_control_disable(body: DisableBody) -> dict[str, Any]:
     raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.get("/api/control/known_sources")
+@app.get(
+  "/api/control/config/schema",
+  tags=["control"],
+  summary="JSON Schema for bid_price.json body",
+)
+def control_config_schema() -> dict[str, Any]:
+  return BidPriceConfigModel.model_json_schema()
+
+
+@app.get("/api/control/known_sources", tags=["control"])
 def known_sources(
   days: int = Query(7, ge=1, le=60),
 ) -> dict[str, Any]:

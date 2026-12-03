@@ -187,7 +187,13 @@
   <header>
     <div>
       <h1>Bid price</h1>
-      <div class="sub">Аналитика и управление конфигом оптимизации ставки на FE</div>
+      <div class="sub">Аналитика и управление конфигом оптимизации ставки на FE ·
+        <a href="/docs" target="_blank" rel="noopener" style="color:var(--accent)">Swagger</a>
+        ·
+        <a href="/redoc" target="_blank" rel="noopener" style="color:var(--accent)">ReDoc</a>
+        ·
+        <a href="/api/control/knobs" target="_blank" rel="noopener" style="color:var(--accent)">knobs</a>
+      </div>
     </div>
     <div class="controls">
       <div class="tabs">
@@ -260,6 +266,9 @@
         <p class="hint">
           На source: режим + доля трафика (0–100%).
           Без своей записи действует default. Режимы: off / shadow / margin / optimal.
+          Все knobs recommend (max_shade / min_wr_ratio / shade_step / max_uplift) пишутся в
+          <code>bid_price.json</code> и подхватываются FE без хардкода в бинаре.
+          API: <a href="/docs" target="_blank" rel="noopener">/docs</a>.
         </p>
         <div class="row">
           <label>Режим по умолчанию
@@ -273,17 +282,30 @@
           <label>Доля по умолчанию, %
             <input id="defaultPercent" type="number" min="0" max="100" step="1" value="0"/>
           </label>
-          <label>Макс. занижение (max_shade)
-            <input id="maxShade" type="number" min="0" max="1" step="0.01" value="0.30"/>
-          </label>
-          <label>Макс. завышение (max_uplift)
-            <input id="maxUplift" type="number" min="0" max="1" step="0.01" value="0.15"/>
-          </label>
           <label>Применить к
             <select id="cfgScope">
               <option value="canary">canary (adfe103)</option>
               <option value="all">всем FE</option>
             </select>
+          </label>
+        </div>
+        <h2 style="color:var(--text); margin-top:16px">Recommend / model knobs</h2>
+        <p class="hint">
+          Эффективный shade ≈ min(max_shade, глубина пока predicted WR ≥ min_wr_ratio × baseline).
+        </p>
+        <div class="row">
+          <label>Макс. занижение (max_shade)
+            <input id="maxShade" type="number" min="0" max="1" step="0.01" value="0.30"/>
+          </label>
+          <label>Мин. доля predicted WR (min_wr_ratio)
+            <input id="minWrRatio" type="number" min="0" max="1" step="0.01" value="0.85"
+              title="P(win) ≥ ratio × P(win|original). Ниже → глубже shade."/>
+          </label>
+          <label>Шаг сетки (shade_step)
+            <input id="shadeStep" type="number" min="0.001" max="1" step="0.01" value="0.05"/>
+          </label>
+          <label>Макс. завышение (max_uplift)
+            <input id="maxUplift" type="number" min="0" max="1" step="0.01" value="0.15"/>
           </label>
         </div>
 
@@ -565,6 +587,8 @@
         default_mode: $('defaultMode').value,
         default_percent: Number($('defaultPercent').value) || 0,
         max_shade: Number($('maxShade').value),
+        min_wr_ratio: Number($('minWrRatio').value),
+        shade_step: Number($('shadeStep').value),
         max_uplift: Number($('maxUplift').value),
         sources,
       };
@@ -574,6 +598,8 @@
       $('defaultMode').value = cfg.default_mode || 'off';
       $('defaultPercent').value = cfg.default_percent ?? 0;
       $('maxShade').value = cfg.max_shade ?? 0.30;
+      $('minWrRatio').value = cfg.min_wr_ratio ?? 0.85;
+      $('shadeStep').value = cfg.shade_step ?? 0.05;
       $('maxUplift').value = cfg.max_uplift ?? 0.15;
       const src = cfg.sources || {};
       sourceRows = Object.keys(src).sort().map(id => ({

@@ -34,6 +34,10 @@ namespace AdServer::Bidding::BidPrice
     int default_percent = 0;
     double max_uplift = 0.15;
     double max_shade = 0.30;
+    // Reject recommend candidates with P(win) < min_wr_ratio * P(win|original).
+    double min_wr_ratio = 0.85;
+    // Grid step for u in recommend (relative to original). Must be > 0.
+    double shade_step = 0.05;
     std::unordered_map<std::string, SourceSettings> sources;
   };
 

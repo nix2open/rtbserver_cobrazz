@@ -29,63 +29,62 @@ class HostResult:
 
 
 def default_config() -> dict[str, Any]:
+  from .schemas import (
+    DEFAULT_MAX_SHADE,
+    DEFAULT_MAX_UPLIFT,
+    DEFAULT_MIN_WR_RATIO,
+    DEFAULT_SHADE_STEP,
+  )
+
   return {
     "default_mode": "off",
     "default_percent": 0,
-    "max_uplift": 0.15,
-    "max_shade": 0.30,
+    "max_uplift": DEFAULT_MAX_UPLIFT,
+    "max_shade": DEFAULT_MAX_SHADE,
+    "min_wr_ratio": DEFAULT_MIN_WR_RATIO,
+    "shade_step": DEFAULT_SHADE_STEP,
     "sources": {},
   }
 
 
 def validate_config(raw: Any) -> dict[str, Any]:
+  """Validate and normalize bid_price.json. Raises ValueError on bad input."""
+  from .schemas import BidPriceConfigModel
+
   if not isinstance(raw, dict):
     raise ValueError("config must be a JSON object")
 
-  mode = str(raw.get("default_mode", "off")).strip().lower()
-  if mode not in ALLOWED_MODES:
-    raise ValueError(f"default_mode must be one of {ALLOWED_MODES}")
-
-  percent = raw.get("default_percent", 0)
-  if not isinstance(percent, int) or isinstance(percent, bool) or not 0 <= percent <= 100:
-    raise ValueError("default_percent must be int 0..100")
-
-  max_uplift = raw.get("max_uplift", 0.15)
-  max_shade = raw.get("max_shade", 0.30)
-  for name, val in (("max_uplift", max_uplift), ("max_shade", max_shade)):
-    if not isinstance(val, (int, float)) or isinstance(val, bool) or val < 0:
-      raise ValueError(f"{name} must be a non-negative number")
-
+  # Soft-normalize before pydantic (modes lowercased; source ids stripped).
   sources_in = raw.get("sources", {})
   if not isinstance(sources_in, dict):
     raise ValueError("sources must be an object")
-
-  sources: dict[str, dict[str, Any]] = {}
+  normalized_sources: dict[str, Any] = {}
   for source_id, block in sources_in.items():
     sid = str(source_id).strip()
     if not sid or len(sid) > 64 or any(c in sid for c in ' \t\n\r"{}'):
       raise ValueError(f"invalid source_id: {source_id!r}")
     if not isinstance(block, dict):
       raise ValueError(f"sources[{sid}] must be an object")
-    smode = str(block.get("mode", "off")).strip().lower()
-    if smode not in ALLOWED_MODES:
-      raise ValueError(f"sources[{sid}].mode must be one of {ALLOWED_MODES}")
-    spercent = block.get("percent", percent)
-    if (
-      not isinstance(spercent, int)
-      or isinstance(spercent, bool)
-      or not 0 <= spercent <= 100
-    ):
-      raise ValueError(f"sources[{sid}].percent must be int 0..100")
-    sources[sid] = {"mode": smode, "percent": spercent}
+    normalized_sources[sid] = {
+      "mode": str(block.get("mode", "off")).strip().lower(),
+      "percent": block.get(
+        "percent", raw.get("default_percent", 0)),
+    }
 
-  return {
-    "default_mode": mode,
-    "default_percent": percent,
-    "max_uplift": float(max_uplift),
-    "max_shade": float(max_shade),
-    "sources": sources,
+  payload = {
+    "default_mode": str(raw.get("default_mode", "off")).strip().lower(),
+    "default_percent": raw.get("default_percent", 0),
+    "max_uplift": raw.get("max_uplift", 0.15),
+    "max_shade": raw.get("max_shade", 0.30),
+    "min_wr_ratio": raw.get("min_wr_ratio", 0.85),
+    "shade_step": raw.get("shade_step", 0.05),
+    "sources": normalized_sources,
   }
+  try:
+    model = BidPriceConfigModel.model_validate(payload)
+  except Exception as exc:
+    raise ValueError(str(exc)) from exc
+  return model.model_dump(mode="python")
 
 
 def _ssh_base(settings: Settings) -> list[str]:

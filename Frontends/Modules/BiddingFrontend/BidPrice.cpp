@@ -217,6 +217,34 @@ namespace AdServer::Bidding::BidPrice
               config.max_shade = 0.30;
             }
           }
+          else if (key == "min_wr_ratio")
+          {
+            std::string num;
+            double value = 0.85;
+            if (!parse_number_token_(num) || !parse_double_(num, value) ||
+              value < 0.0 || value > 1.0)
+            {
+              config.min_wr_ratio = 0.85;
+            }
+            else
+            {
+              config.min_wr_ratio = value;
+            }
+          }
+          else if (key == "shade_step")
+          {
+            std::string num;
+            double value = 0.05;
+            if (!parse_number_token_(num) || !parse_double_(num, value) ||
+              value <= 0.0 || value > 1.0)
+            {
+              config.shade_step = 0.05;
+            }
+            else
+            {
+              config.shade_step = value;
+            }
+          }
           else if (!skip_value_())
           {
             return false;
@@ -1004,11 +1032,15 @@ namespace AdServer::Bidding::BidPrice
     }
     const double u_min = -std::max(0.0, config.max_shade);
     const double u_max = (mode == Mode::Margin) ? 0.0 : std::max(0.0, config.max_uplift);
+    const double step = (config.shade_step > 0.0 && config.shade_step <= 1.0)
+      ? config.shade_step : 0.05;
     double best_price = original_price;
     double best_score = -1e300;
     bool any = false;
     const double base_p = p_win(source_id, original_price, original_price);
-    for (double u = u_min; u <= u_max + 1e-12; u += 0.05)
+    const double wr_floor =
+      base_p * std::min(1.0, std::max(0.0, config.min_wr_ratio));
+    for (double u = u_min; u <= u_max + 1e-12; u += step)
     {
       const double price = original_price * (1.0 + u);
       if (price + PRICE_EPS < bidfloor || price <= PRICE_EPS)
@@ -1017,7 +1049,7 @@ namespace AdServer::Bidding::BidPrice
       }
       const double pw = p_win(source_id, price, original_price);
       // Do not propose shades that crush predicted WR too hard vs baseline.
-      if (pw + PRICE_EPS < base_p * 0.85)
+      if (pw + PRICE_EPS < wr_floor)
       {
         continue;
       }

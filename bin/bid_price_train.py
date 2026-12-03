@@ -151,22 +151,26 @@ def recommend(
   original: float,
   bidfloor: float,
   max_shade: float,
+  min_wr_ratio: float = 0.85,
+  shade_step: float = 0.05,
 ) -> float:
   best = original
   best_score = -1e300
   u = -max_shade
   base_p = p_win(params, original, original)
+  wr_floor = base_p * min(1.0, max(0.0, min_wr_ratio))
+  step = shade_step if 0.0 < shade_step <= 1.0 else 0.05
   while u <= 1e-12:
     price = original * (1.0 + u)
     if price >= max(bidfloor, 1e-9):
       pw = p_win(params, price, original)
       # Keep proposals that do not crush win rate too hard vs baseline.
-      if pw >= base_p * 0.85:
+      if pw >= wr_floor:
         score = pw * (original - price)
         if score > best_score:
           best_score = score
           best = price
-    u += 0.05
+    u += step
   return best
 
 
@@ -197,6 +201,8 @@ def eval_params(
   params: Dict[str, float],
   samples: Sequence[Sample],
   max_shade: float,
+  min_wr_ratio: float = 0.85,
+  shade_step: float = 0.05,
 ) -> Dict[str, float]:
   pairs: List[Tuple[float, int]] = []
   ll = 0.0
@@ -208,7 +214,8 @@ def eval_params(
     ll += -(y * math.log(p) + (1 - y) * math.log(1.0 - p))
     brier += (p - y) ** 2
     pairs.append((p, y))
-    rec = recommend(params, original, 0.0, max_shade)
+    rec = recommend(
+      params, original, 0.0, max_shade, min_wr_ratio, shade_step)
     if rec + 1e-9 < original:
       shade_n += 1
       rel_shade += (original - rec) / original
@@ -297,6 +304,10 @@ def main() -> int:
   ap.add_argument("--days", type=int, default=14)
   ap.add_argument("--holdout-frac", type=float, default=0.2)
   ap.add_argument("--max-shade", type=float, default=0.30)
+  ap.add_argument("--min-wr-ratio", type=float, default=0.85,
+    help="reject shades with P(win) < ratio * P(win|original)")
+  ap.add_argument("--shade-step", type=float, default=0.05,
+    help="recommend grid step relative to original")
   ap.add_argument("--min-rows", type=int, default=5000)
   ap.add_argument("--min-source-rows", type=int, default=400)
   ap.add_argument("--min-auc", type=float, default=0.55)
@@ -337,7 +348,8 @@ def main() -> int:
     sources[src] = fit_price_logit(samples)
 
   version = args.model_version or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-  global_hold = eval_params(global_params, hold_s, args.max_shade)
+  global_hold = eval_params(
+    global_params, hold_s, args.max_shade, args.min_wr_ratio, args.shade_step)
   gate_ok = (
     math.isfinite(global_hold["auc"])
     and global_hold["auc"] >= args.min_auc
@@ -350,7 +362,8 @@ def main() -> int:
     hs = by_src_hold.get(src) or []
     if len(hs) < 50:
       continue
-    per_source_metrics[src] = eval_params(params, hs, args.max_shade)
+    per_source_metrics[src] = eval_params(
+      params, hs, args.max_shade, args.min_wr_ratio, args.shade_step)
 
   model = {
     "version": 1,

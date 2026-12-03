@@ -1,5 +1,7 @@
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -275,6 +277,39 @@ namespace
     expect(d.reason == "raised", "optimal raise reason");
     expect(std::fabs(d.sent_price - 11.5) < 1e-9, "capped by max_uplift");
   }
+
+  void
+  test_recommend_deeper_shade_with_lower_min_wr_ratio()
+  {
+    // Elasticity: deeper shade fails min_wr_ratio=0.85 around -0.20,
+    // but still passes 0.75 down to about -0.25.
+    const char* path = "/tmp/bid_price_model_test_min_wr.json";
+    {
+      std::ofstream out(path);
+      out <<
+        R"({"version":1,"type":"price_logit","global":)"
+        R"({"intercept":-3.453877639,"log_price":1.5,"log_original":0.0},)"
+        R"("sources":{}})";
+      expect(static_cast<bool>(out), "write temp model");
+    }
+
+    BP::Model model;
+    expect(model.load_json_file(path), "load temp model");
+    std::remove(path);
+
+    BP::Config cfg;
+    cfg.max_shade = 0.50;
+    cfg.min_wr_ratio = 0.85;
+    const auto tight = model.recommend(cfg, BP::Mode::Margin, "btw", 10.0, 0.0);
+    expect(tight.has_value(), "tight recommend");
+    expect(std::fabs(*tight - 8.5) < 1e-9, "0.85 wr gate caps near 15% shade");
+
+    cfg.min_wr_ratio = 0.75;
+    const auto loose = model.recommend(cfg, BP::Mode::Margin, "btw", 10.0, 0.0);
+    expect(loose.has_value(), "loose recommend");
+    expect(*loose + 1e-9 < *tight, "lower min_wr_ratio allows deeper shade");
+    expect(std::fabs(*loose - 7.5) < 1e-9, "0.75 wr gate reaches ~25% shade");
+  }
 }
 
 int
@@ -295,6 +330,7 @@ main()
     test_margin_keeps_when_model_higher();
     test_margin_respects_max_shade();
     test_optimal_can_raise();
+    test_recommend_deeper_shade_with_lower_min_wr_ratio();
     std::cout << "BidPriceTest: OK" << std::endl;
     return 0;
   }

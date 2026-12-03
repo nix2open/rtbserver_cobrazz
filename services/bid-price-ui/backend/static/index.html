@@ -90,8 +90,14 @@
       text-align: center;
       cursor: help;
       user-select: none;
+      z-index: 2;
     }
-    .tip:hover, .tip:focus { color: var(--accent); border-color: var(--accent); outline: none; }
+    .tip:hover, .tip:focus-visible {
+      color: var(--accent);
+      border-color: var(--accent);
+      outline: none;
+      background: #243041;
+    }
     th .tip {
       position: static;
       display: inline-block;
@@ -101,6 +107,27 @@
       height: 16px;
       line-height: 14px;
       font-size: 11px;
+    }
+    #tooltipBubble {
+      position: fixed;
+      z-index: 10000;
+      max-width: min(340px, calc(100vw - 24px));
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #3d9cfd;
+      background: #0b1220;
+      color: #e7ecf1;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    #tooltipBubble.visible {
+      opacity: 1;
+      transform: translateY(0);
     }
     .note { color: var(--warn); font-size: 13px; margin: 8px 0 16px; }
     .err { color: #ff7b7b; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
@@ -286,6 +313,7 @@
       </div>
     </section>
   </main>
+  <div id="tooltipBubble" role="tooltip" hidden></div>
   <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (n, d=0) => Number(n||0).toLocaleString('ru-RU', {maximumFractionDigits:d});
@@ -323,12 +351,62 @@
     };
 
     let sourceRows = [];
+    const tipBubble = $('tooltipBubble');
 
     function tip(key) {
       const text = TIPS[key] || '';
-      const esc = text.replace(/"/g, '&quot;');
-      return `<span class="tip" tabindex="0" title="${esc}" aria-label="${esc}">?</span>`;
+      const esc = text
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;');
+      return `<span class="tip" tabindex="0" data-tip="${esc}" aria-label="${esc}">?</span>`;
     }
+
+    function placeTipBubble(anchor) {
+      const text = anchor.getAttribute('data-tip') || '';
+      if (!text) return;
+      tipBubble.hidden = false;
+      tipBubble.textContent = text;
+      tipBubble.classList.add('visible');
+      const rect = anchor.getBoundingClientRect();
+      const pad = 10;
+      const bubbleRect = tipBubble.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - bubbleRect.width / 2;
+      let top = rect.bottom + 8;
+      left = Math.max(pad, Math.min(left, window.innerWidth - bubbleRect.width - pad));
+      if (top + bubbleRect.height + pad > window.innerHeight) {
+        top = rect.top - bubbleRect.height - 8;
+      }
+      top = Math.max(pad, top);
+      tipBubble.style.left = `${left}px`;
+      tipBubble.style.top = `${top}px`;
+    }
+
+    function hideTipBubble() {
+      tipBubble.classList.remove('visible');
+      tipBubble.hidden = true;
+    }
+
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest('.tip');
+      if (el) placeTipBubble(el);
+    });
+    document.addEventListener('mouseout', (e) => {
+      const el = e.target.closest('.tip');
+      if (!el) return;
+      const to = e.relatedTarget;
+      if (to && el.contains(to)) return;
+      hideTipBubble();
+    });
+    document.addEventListener('focusin', (e) => {
+      const el = e.target.closest('.tip');
+      if (el) placeTipBubble(el);
+    });
+    document.addEventListener('focusout', (e) => {
+      if (e.target.closest('.tip')) hideTipBubble();
+    });
+    document.addEventListener('scroll', hideTipBubble, true);
+    window.addEventListener('resize', hideTipBubble);
 
     function th(label, tipKey) {
       return `<th>${label}${tipKey ? tip(tipKey) : ''}</th>`;

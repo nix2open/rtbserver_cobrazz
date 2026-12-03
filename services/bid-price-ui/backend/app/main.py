@@ -132,12 +132,19 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
       "cards": {},
     }
   pending = int(row.get("won_pending") or 0)
+  # Prices in the log are OpenRTB CPM. One win ≈ one impression → ₽ = ΔCPM / 1000.
+  saved_cpm = float(row.get("saved") or 0)
+  overspend_cpm = float(row.get("overspend") or 0)
   cards = {
     "treated_bids": treated,
     "holdout_bids": holdout,
     "treated_changed": int(row.get("treated_changed") or 0),
-    "saved": float(row.get("saved") or 0),
-    "overspend": float(row.get("overspend") or 0),
+    "saved_cpm": saved_cpm,
+    "overspend_cpm": overspend_cpm,
+    "saved": saved_cpm / 1000.0,
+    "overspend": overspend_cpm / 1000.0,
+    "currency": "RUB",
+    "money_note": "₽ = сумма (ΔCPM) / 1000 по победам (1 показ)",
     "win_rate_treated": (
       float(row.get("treated_wins") or 0) / treated if treated else 0.0
     ),
@@ -210,6 +217,13 @@ LIMIT 500
       "rows": [],
       "elapsed_ms": ms,
     }
+  for row in rows:
+    saved_cpm = float(row.get("saved") or 0)
+    overspend_cpm = float(row.get("overspend") or 0)
+    row["saved_cpm"] = saved_cpm
+    row["overspend_cpm"] = overspend_cpm
+    row["saved"] = saved_cpm / 1000.0
+    row["overspend"] = overspend_cpm / 1000.0
   return {"period": period, "empty": False, "rows": rows, "elapsed_ms": ms}
 
 
@@ -257,6 +271,8 @@ def by_source_csv(
     "treated_changed",
     "saved",
     "overspend",
+    "saved_cpm",
+    "overspend_cpm",
     "win_rate_treated",
     "win_rate_holdout",
     "errors",

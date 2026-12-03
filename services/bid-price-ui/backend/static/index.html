@@ -198,8 +198,9 @@
       <div id="error" class="err" hidden></div>
       <div id="cards" class="cards"></div>
       <p class="currency-note">
-        Суммы «сэкономили» и «доплата» — в валюте ставки OpenRTB
-        (<strong>₽ CPM</strong>, обычно рубли за тысячу показов).
+        «Сэкономили» / «Доплата» — в <strong>рублях</strong>:
+        ставка в логе в CPM, за один выигранный показ
+        <code>₽ = ΔCPM / 1000</code>.
       </p>
       <h2>По источникам</h2>
       <div id="sources"></div>
@@ -290,7 +291,7 @@
     const fmt = (n, d=0) => Number(n||0).toLocaleString('ru-RU', {maximumFractionDigits:d});
     const pct = (n) => (100*Number(n||0)).toFixed(2) + '%';
     const MODES = ['off', 'shadow', 'margin', 'optimal'];
-    const MONEY_UNIT = '₽ CPM';
+    const MONEY_UNIT = '₽';
 
     const TIPS = {
       treated:
@@ -300,9 +301,9 @@
       changed:
         'Сколько treated-бидов ушли в ответ с ценой, отличной от исходной (sent ≠ original). В shadow обычно 0.',
       saved:
-        'Сумма (original − sent) по победам treated, где ставку снизили. Единицы — валюта ставки OpenRTB, CPM (обычно рубли за 1000 показов).',
+        'Сколько рублей сэкономили на выкупленных показах: по каждой победе treated, где ставку снизили, (original_CPM − sent_CPM) / 1000, затем сумма. Пример: было 30 ₽ CPM, отправили 20 → экономия 0,01 ₽ за показ.',
       overspend:
-        'Сумма (sent − original) по победам treated, где ставку подняли (режим optimal). Единицы — ₽ CPM.',
+        'Сколько рублей доплатили на победах treated, где ставку подняли (optimal): сумма (sent_CPM − original_CPM) / 1000.',
       wr_treated:
         'Win rate тестовой группы: доля побед среди treated-бидов после сверки с показами.',
       wr_holdout:
@@ -405,8 +406,8 @@
             ${th('Тест', 'treated')}
             ${th('Контроль', 'holdout')}
             ${th('Изменено', 'changed')}
-            ${th('Сэкономили, ₽ CPM', 'saved')}
-            ${th('Доплата, ₽ CPM', 'overspend')}
+            ${th('Сэкономили, ₽', 'saved')}
+            ${th('Доплата, ₽', 'overspend')}
             ${th('WR теста', 'wr_treated')}
             ${th('WR контроля', 'wr_holdout')}
             ${th('Ошибки', 'errors')}

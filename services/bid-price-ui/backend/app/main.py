@@ -3,19 +3,33 @@ from __future__ import annotations
 import csv
 import io
 from datetime import date, timedelta
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, ORJSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from pydantic import BaseModel
 
+from . import control
 from .ch import get_ch
-from .config import Settings, get_settings
+from .config import get_settings
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 app = FastAPI(title="Bid price UI", default_response_class=ORJSONResponse)
+
+Scope = Literal["canary", "all"]
+
+
+class ConfigBody(BaseModel):
+  config: dict[str, Any]
+  scope: Scope = "canary"
+
+
+class DisableBody(BaseModel):
+  disabled: bool
+  scope: Scope = "canary"
 
 ERROR_REASONS = (
   "deal",
@@ -257,6 +271,101 @@ def by_source_csv(
     media_type="text/csv",
     headers={"Content-Disposition": "attachment; filename=bid_price_by_source.csv"},
   )
+
+
+@app.on_event("startup")
+def _startup_seed() -> None:
+  try:
+    control.seed_local_from_canary(get_settings())
+  except Exception:
+    pass
+
+
+@app.get("/api/control/status")
+def control_status(
+  scope: Scope = Query("all"),
+  probe: bool = Query(True),
+) -> dict[str, Any]:
+  settings = get_settings()
+  if not probe:
+    return {
+      "local": {
+        "config": control.read_local_config(settings),
+        "disabled": control.read_local_disabled(settings),
+        "config_path": settings.config_local_path,
+        "disable_path": settings.disable_local_path,
+      },
+      "canary": settings.fe_canary,
+      "scope": scope,
+      "hosts": [],
+      "summary": {"total": 0, "ok": 0, "failed": 0, "disabled": 0, "enabled": 0},
+    }
+  try:
+    return control.status(settings, scope=scope)
+  except Exception as exc:
+    raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/control/config")
+def get_control_config() -> dict[str, Any]:
+  settings = get_settings()
+  return {
+    "config": control.read_local_config(settings),
+    "disabled": control.read_local_disabled(settings),
+    "allowed_modes": list(control.ALLOWED_MODES),
+    "canary": settings.fe_canary,
+  }
+
+
+@app.put("/api/control/config")
+def put_control_config(body: ConfigBody) -> dict[str, Any]:
+  settings = get_settings()
+  try:
+    cfg = control.validate_config(body.config)
+  except ValueError as exc:
+    raise HTTPException(status_code=400, detail=str(exc)) from exc
+  try:
+    return control.apply_config(settings, cfg, body.scope)
+  except Exception as exc:
+    raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/control/disable")
+def post_control_disable(body: DisableBody) -> dict[str, Any]:
+  settings = get_settings()
+  try:
+    return control.apply_disable(settings, body.disabled, body.scope)
+  except Exception as exc:
+    raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/control/known_sources")
+def known_sources(
+  days: int = Query(7, ge=1, le=60),
+) -> dict[str, Any]:
+  settings = get_settings()
+  ch = get_ch(settings)
+  table = settings.clickhouse_table
+  sql = f"""
+SELECT source_id, count() AS bids
+FROM {table}
+WHERE event_date >= today() - {int(days)}
+GROUP BY source_id
+ORDER BY bids DESC
+LIMIT 200
+"""
+  try:
+    rows, ms = ch.query(sql)
+  except Exception as exc:
+    raise HTTPException(status_code=502, detail=str(exc)) from exc
+  cfg = control.read_local_config(settings)
+  configured = sorted(cfg.get("sources") or {})
+  return {
+    "days": days,
+    "from_events": rows,
+    "configured": configured,
+    "elapsed_ms": ms,
+  }
 
 
 @app.get("/", response_class=HTMLResponse)

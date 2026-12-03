@@ -27,3 +27,17 @@ curl -sS http://127.0.0.1:3091/api/health
 ```
 
 Туннель с ноутбука: `ssh -i ~/kk1 -o IdentitiesOnly=yes -L 3091:127.0.0.1:3091 nikolay_fedorenko@adbe00`
+
+## Управление конфигом из UI
+
+Вкладка **Управление**:
+
+- kill-switch → `touch`/`rm` `/opt/foros/server/var/run/bid_price.disable` на FE
+- редактор `bid_price.json` (default_mode/percent, max_shade/max_uplift, per-source mode+percent)
+- область: **canary** (`adfe103`) или **все FE**
+- локальное зеркало: `/opt/bid-price-ui/state/`
+
+SSH на FE: ключ `FE_SSH_KEY` (копия `strategy_diag_adfe` в
+`/opt/bid-price-ui/state/fe_ssh_key`, owner root, mode 600). Хосты без ключа в
+ответе API помечаются `FAIL` — конфиг на них не меняется. Сейчас ключ
+принимают как минимум `adfe100/101/103/104/200/201`.

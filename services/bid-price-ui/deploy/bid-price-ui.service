@@ -1,12 +1,12 @@
 [Unit]
-Description=Bid price UI (adbe05:3091)
+Description=Bid price UI (:3091)
 After=network.target
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/bid-price-ui/backend
 EnvironmentFile=-/opt/bid-price-ui/config.env
-ExecStart=/usr/bin/python3.12 -m uvicorn app.main:app --host ${BIND_HOST:-0.0.0.0} --port ${BIND_PORT:-3091}
+ExecStart=/opt/bid-price-ui/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 3091
 Restart=on-failure
 RestartSec=3
 User=root

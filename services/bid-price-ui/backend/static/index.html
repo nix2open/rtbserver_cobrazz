@@ -14,6 +14,9 @@
       --line: #2a3542;
       --ok: #3ecf8e;
       --warn: #e6b84d;
+      --danger: #e24b4b;
+      --danger-bg: #3a1a1a;
+      --tip: #6b7c8f;
     }
     * { box-sizing: border-box; }
     body {
@@ -43,21 +46,62 @@
       font: inherit;
     }
     button { cursor: pointer; background: var(--accent); border-color: transparent; color: #041018; font-weight: 600; }
+    button.secondary { background: transparent; border-color: var(--line); color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.ok { background: var(--ok); color: #041018; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     main { padding: 12px 32px 40px; }
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 24px;
     }
     .card {
+      position: relative;
       background: color-mix(in srgb, var(--panel) 92%, white 8%);
       border: 1px solid var(--line);
       border-radius: 12px;
       padding: 14px 16px;
+      padding-right: 34px;
     }
-    .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card .label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding-right: 4px;
+    }
     .card .value { font-size: 22px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .card .unit { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+    .tip {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--panel) 80%, white 12%);
+      color: var(--tip);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 16px;
+      text-align: center;
+      cursor: help;
+      user-select: none;
+    }
+    .tip:hover, .tip:focus { color: var(--accent); border-color: var(--accent); outline: none; }
+    th .tip {
+      position: static;
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 6px;
+      width: 16px;
+      height: 16px;
+      line-height: 14px;
+      font-size: 11px;
+    }
     .note { color: var(--warn); font-size: 13px; margin: 8px 0 16px; }
     .err { color: #ff7b7b; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
     table {
@@ -76,54 +120,218 @@
       font-variant-numeric: tabular-nums;
       font-size: 14px;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; white-space: nowrap; }
     h2 { font-size: 16px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
     .empty { color: var(--muted); padding: 24px 0; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 24px;
+    }
+    .panel.kill {
+      border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+      background: linear-gradient(180deg, var(--danger-bg), var(--panel));
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    .row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .row label input, .row label select { min-width: 120px; }
+    .status-line { font-size: 14px; margin: 0 0 12px; }
+    .status-line strong.on { color: var(--danger); }
+    .status-line strong.off { color: var(--ok); }
+    .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+    .fanout { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+    .src-table input[type="number"] { width: 88px; }
+    .src-table input[type="text"] { width: 140px; }
+    .src-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tabs button.active { outline: 2px solid color-mix(in srgb, var(--accent) 60%, white 20%); }
+    .currency-note { color: var(--muted); font-size: 12px; margin: -8px 0 16px; }
   </style>
 </head>
 <body>
   <header>
     <div>
       <h1>Bid price</h1>
-      <div class="sub">Тонкий BFF → ClickHouse <code>bid_price_events</code></div>
+      <div class="sub">Аналитика и управление конфигом оптимизации ставки на FE</div>
     </div>
     <div class="controls">
-      <label>Период
-        <select id="period">
-          <option value="yesterday" selected>Вчера</option>
-          <option value="today">Сегодня</option>
-          <option value="7d">7 дней</option>
-        </select>
-      </label>
-      <label>Source
-        <input id="source" placeholder="все" size="10"/>
-      </label>
-      <label>Mode
-        <select id="mode">
-          <option value="">все</option>
-          <option value="shadow">shadow</option>
-          <option value="margin">margin</option>
-          <option value="optimal">optimal</option>
-          <option value="off">off</option>
-        </select>
-      </label>
-      <button id="reload">Обновить</button>
-      <button id="csv" type="button">Скачать CSV</button>
+      <div class="tabs">
+        <button type="button" id="tabAnalytics" class="active">Аналитика</button>
+        <button type="button" id="tabControl" class="secondary">Управление</button>
+      </div>
     </div>
   </header>
   <main>
-    <div id="note" class="note" hidden></div>
-    <div id="error" class="err" hidden></div>
-    <div id="cards" class="cards"></div>
-    <h2>По источникам</h2>
-    <div id="sources"></div>
-    <h2>Ошибки</h2>
-    <div id="errors"></div>
+    <section id="viewAnalytics">
+      <div class="controls" style="margin-bottom:16px">
+        <label>Период
+          <select id="period">
+            <option value="yesterday" selected>Вчера</option>
+            <option value="today">Сегодня</option>
+            <option value="7d">7 дней</option>
+          </select>
+        </label>
+        <label>Источник (source)
+          <input id="source" placeholder="все" size="10"/>
+        </label>
+        <label>Режим
+          <select id="mode">
+            <option value="">все</option>
+            <option value="shadow">shadow</option>
+            <option value="margin">margin</option>
+            <option value="optimal">optimal</option>
+            <option value="off">off</option>
+          </select>
+        </label>
+        <button id="reload">Обновить</button>
+        <button id="csv" type="button" class="secondary">Скачать CSV</button>
+      </div>
+      <div id="note" class="note" hidden></div>
+      <div id="error" class="err" hidden></div>
+      <div id="cards" class="cards"></div>
+      <p class="currency-note">
+        Суммы «сэкономили» и «доплата» — в валюте ставки OpenRTB
+        (<strong>₽ CPM</strong>, обычно рубли за тысячу показов).
+      </p>
+      <h2>По источникам</h2>
+      <div id="sources"></div>
+      <h2>Ошибки</h2>
+      <div id="errors"></div>
+    </section>
+
+    <section id="viewControl" hidden>
+      <div id="controlError" class="err" hidden></div>
+      <div class="panel kill">
+        <h2 style="color:var(--text)">Аварийное выключение</h2>
+        <p id="killStatus" class="status-line">Загрузка…</p>
+        <p class="hint">Файл <code>bid_price.disable</code> на FE: сервис не пишет лог и не меняет ставку. Рестарт не нужен.</p>
+        <div class="row">
+          <label>Область
+            <select id="killScope">
+              <option value="canary">только canary (adfe103)</option>
+              <option value="all">все FE</option>
+            </select>
+          </label>
+          <button id="btnDisable" class="danger" type="button">Выключить bid price</button>
+          <button id="btnEnable" class="ok" type="button">Включить (снять disable)</button>
+          <button id="btnRefreshControl" class="secondary" type="button">Проверить FE</button>
+        </div>
+        <div id="killFanout" class="fanout"></div>
+      </div>
+
+      <div class="panel">
+        <h2 style="color:var(--text)">Конфиг оптимизации</h2>
+        <p class="hint">
+          На source: режим + доля трафика (0–100%).
+          Без своей записи действует default. Режимы: off / shadow / margin / optimal.
+        </p>
+        <div class="row">
+          <label>Режим по умолчанию
+            <select id="defaultMode">
+              <option value="off">off</option>
+              <option value="shadow">shadow</option>
+              <option value="margin">margin</option>
+              <option value="optimal">optimal</option>
+            </select>
+          </label>
+          <label>Доля по умолчанию, %
+            <input id="defaultPercent" type="number" min="0" max="100" step="1" value="0"/>
+          </label>
+          <label>Макс. занижение (max_shade)
+            <input id="maxShade" type="number" min="0" max="1" step="0.01" value="0.30"/>
+          </label>
+          <label>Макс. завышение (max_uplift)
+            <input id="maxUplift" type="number" min="0" max="1" step="0.01" value="0.15"/>
+          </label>
+          <label>Применить к
+            <select id="cfgScope">
+              <option value="canary">canary (adfe103)</option>
+              <option value="all">всем FE</option>
+            </select>
+          </label>
+        </div>
+
+        <h2 style="color:var(--text); margin-top:8px">Источники (SSP / src)</h2>
+        <table class="src-table" id="srcTable">
+          <thead>
+            <tr>
+              <th>source_id</th>
+              <th>режим</th>
+              <th>доля, %</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="srcBody"></tbody>
+        </table>
+        <div class="src-actions">
+          <button id="btnAddSource" class="secondary" type="button">+ source</button>
+          <button id="btnSuggestSources" class="secondary" type="button">Подставить из ClickHouse</button>
+          <button id="btnSaveConfig" type="button">Сохранить и раскатить</button>
+        </div>
+        <div id="cfgFanout" class="fanout" style="margin-top:12px"></div>
+      </div>
+
+      <div class="panel">
+        <h2 style="color:var(--text)">Состояние FE</h2>
+        <div id="hostTable"></div>
+      </div>
+    </section>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (n, d=0) => Number(n||0).toLocaleString('ru-RU', {maximumFractionDigits:d});
     const pct = (n) => (100*Number(n||0)).toFixed(2) + '%';
+    const MODES = ['off', 'shadow', 'margin', 'optimal'];
+    const MONEY_UNIT = '₽ CPM';
+
+    const TIPS = {
+      treated:
+        'Биды в тестовой группе (treated): попали в долю percent и прошли через логику оптимизации. На них смотрим эффект модели.',
+      holdout:
+        'Контрольная группа (holdout): тот же source, но вне доли percent. Ставка как без оптимизации — база для сравнения win rate.',
+      changed:
+        'Сколько treated-бидов ушли в ответ с ценой, отличной от исходной (sent ≠ original). В shadow обычно 0.',
+      saved:
+        'Сумма (original − sent) по победам treated, где ставку снизили. Единицы — валюта ставки OpenRTB, CPM (обычно рубли за 1000 показов).',
+      overspend:
+        'Сумма (sent − original) по победам treated, где ставку подняли (режим optimal). Единицы — ₽ CPM.',
+      wr_treated:
+        'Win rate тестовой группы: доля побед среди treated-бидов после сверки с показами.',
+      wr_holdout:
+        'Win rate контрольной группы: доля побед среди holdout. Сравнивайте с тестовой — падение WR сильнее ~5% относительных тревожный сигнал.',
+      errors:
+        'Число событий с причинами сбоя/отказа: deal, not_first_price, currency, below_floor, bad_price, no_model, inference_error.',
+      source:
+        'Идентификатор SSP / параметр src из /openrtb?src=…',
+      mode:
+        'Режим на source в момент бида: off, shadow (только лог), margin (занижение), optimal (можно и поднять).',
+      percent:
+        'Доля трафика source (0–100), на которой применяется режим. Остальное — holdout.',
+      reason:
+        'Код исхода решения bid price (почему цену меняли или оставили).',
+      count:
+        'Число событий с этой причиной за выбранный период.',
+    };
+
+    let sourceRows = [];
+
+    function tip(key) {
+      const text = TIPS[key] || '';
+      const esc = text.replace(/"/g, '&quot;');
+      return `<span class="tip" tabindex="0" title="${esc}" aria-label="${esc}">?</span>`;
+    }
+
+    function th(label, tipKey) {
+      return `<th>${label}${tipKey ? tip(tipKey) : ''}</th>`;
+    }
 
     function params() {
       const p = new URLSearchParams();
@@ -133,11 +341,31 @@
       return p.toString();
     }
 
-    function card(label, value) {
-      return `<div class="card"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+    function card(label, value, tipKey, unit) {
+      const unitHtml = unit ? `<span class="unit">${unit}</span>` : '';
+      return `<div class="card">${tip(tipKey)}
+        <div class="label">${label}</div>
+        <div class="value">${value}${unitHtml}</div>
+      </div>`;
     }
 
-    async function load() {
+    function money(n, pending) {
+      if (pending) return '—';
+      return fmt(n, 2);
+    }
+
+    function showTab(name) {
+      const analytics = name === 'analytics';
+      $('viewAnalytics').hidden = !analytics;
+      $('viewControl').hidden = analytics;
+      $('tabAnalytics').classList.toggle('active', analytics);
+      $('tabControl').classList.toggle('active', !analytics);
+      $('tabAnalytics').classList.toggle('secondary', !analytics);
+      $('tabControl').classList.toggle('secondary', analytics);
+      if (!analytics) loadControl();
+    }
+
+    async function loadAnalytics() {
       $('error').hidden = true;
       $('note').hidden = true;
       try {
@@ -157,26 +385,37 @@
             $('note').textContent = c.saved_note;
           }
           $('cards').innerHTML = [
-            card('Treated', fmt(c.treated_bids)),
-            card('Holdout', fmt(c.holdout_bids)),
-            card('Изменена ставка', fmt(c.treated_changed)),
-            card('Сохранили', c.saved_note ? '—' : fmt(c.saved, 2)),
-            card('Доплата', c.saved_note ? '—' : fmt(c.overspend, 2)),
-            card('WR treated', pct(c.win_rate_treated)),
-            card('WR holdout', pct(c.win_rate_holdout)),
-            card('Ошибки', fmt(c.errors)),
+            card('Тестовая группа', fmt(c.treated_bids), 'treated'),
+            card('Контроль (holdout)', fmt(c.holdout_bids), 'holdout'),
+            card('Ставка изменена', fmt(c.treated_changed), 'changed'),
+            card('Сэкономили', money(c.saved, c.saved_note), 'saved', MONEY_UNIT),
+            card('Доплата', money(c.overspend, c.saved_note), 'overspend', MONEY_UNIT),
+            card('Win rate теста', pct(c.win_rate_treated), 'wr_treated'),
+            card('Win rate контроля', pct(c.win_rate_holdout), 'wr_holdout'),
+            card('Ошибки', fmt(c.errors), 'errors'),
           ].join('');
         }
         if (by.empty || !(by.rows||[]).length) {
           $('sources').innerHTML = `<div class="empty">${by.message || 'нет данных'}</div>`;
         } else {
           $('sources').innerHTML = `<table><thead><tr>
-            <th>source</th><th>mode</th><th>%</th><th>treated</th><th>holdout</th>
-            <th>changed</th><th>saved</th><th>over</th><th>WR t</th><th>WR h</th><th>err</th>
+            ${th('Источник', 'source')}
+            ${th('Режим', 'mode')}
+            ${th('Доля, %', 'percent')}
+            ${th('Тест', 'treated')}
+            ${th('Контроль', 'holdout')}
+            ${th('Изменено', 'changed')}
+            ${th('Сэкономили, ₽ CPM', 'saved')}
+            ${th('Доплата, ₽ CPM', 'overspend')}
+            ${th('WR теста', 'wr_treated')}
+            ${th('WR контроля', 'wr_holdout')}
+            ${th('Ошибки', 'errors')}
           </tr></thead><tbody>${by.rows.map(r => `<tr>
             <td>${r.source_id}</td><td>${r.mode}</td><td>${r.percent}</td>
             <td>${fmt(r.treated_bids)}</td><td>${fmt(r.holdout_bids)}</td>
-            <td>${fmt(r.treated_changed)}</td><td>${fmt(r.saved,2)}</td><td>${fmt(r.overspend,2)}</td>
+            <td>${fmt(r.treated_changed)}</td>
+            <td>${fmt(r.saved,2)} <span class="unit">${MONEY_UNIT}</span></td>
+            <td>${fmt(r.overspend,2)} <span class="unit">${MONEY_UNIT}</span></td>
             <td>${pct(r.win_rate_treated)}</td><td>${pct(r.win_rate_holdout)}</td>
             <td>${fmt(r.errors)}</td>
           </tr>`).join('')}</tbody></table>`;
@@ -184,7 +423,9 @@
         if (!(err.rows||[]).length) {
           $('errors').innerHTML = `<div class="empty">ошибок нет</div>`;
         } else {
-          $('errors').innerHTML = `<table><thead><tr><th>reason</th><th>count</th></tr></thead>
+          $('errors').innerHTML = `<table><thead><tr>
+            ${th('Причина', 'reason')}${th('Число', 'count')}
+          </tr></thead>
             <tbody>${err.rows.map(r => `<tr><td>${r.reason}</td><td>${fmt(r.cnt)}</td></tr>`).join('')}</tbody></table>`;
         }
       } catch (e) {
@@ -193,10 +434,220 @@
       }
     }
 
-    $('reload').onclick = load;
+    function modeOptions(selected) {
+      return MODES.map(m => `<option value="${m}" ${m===selected?'selected':''}>${m}</option>`).join('');
+    }
+
+    function renderSourceRows() {
+      const body = $('srcBody');
+      if (!sourceRows.length) {
+        body.innerHTML = `<tr><td colspan="4" class="empty">нет sources — добавьте SSP или подставьте из ClickHouse</td></tr>`;
+        return;
+      }
+      body.innerHTML = sourceRows.map((r, i) => `<tr>
+        <td><input type="text" data-i="${i}" data-f="id" value="${r.id || ''}" placeholder="src"/></td>
+        <td><select data-i="${i}" data-f="mode">${modeOptions(r.mode || 'shadow')}</select></td>
+        <td><input type="number" min="0" max="100" step="1" data-i="${i}" data-f="percent" value="${r.percent ?? 0}"/></td>
+        <td><button type="button" class="secondary" data-del="${i}">Удалить</button></td>
+      </tr>`).join('');
+      body.querySelectorAll('[data-f]').forEach(el => {
+        el.addEventListener('change', () => {
+          const i = Number(el.dataset.i);
+          const f = el.dataset.f;
+          if (f === 'percent') sourceRows[i].percent = Number(el.value);
+          else sourceRows[i][f] = el.value.trim();
+        });
+        el.addEventListener('input', () => {
+          const i = Number(el.dataset.i);
+          const f = el.dataset.f;
+          if (f === 'id') sourceRows[i].id = el.value;
+          if (f === 'percent') sourceRows[i].percent = Number(el.value);
+        });
+      });
+      body.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+          sourceRows.splice(Number(btn.dataset.del), 1);
+          renderSourceRows();
+        };
+      });
+    }
+
+    function collectConfig() {
+      const sources = {};
+      for (const r of sourceRows) {
+        const id = (r.id || '').trim();
+        if (!id) continue;
+        sources[id] = {
+          mode: r.mode || 'off',
+          percent: Number(r.percent) || 0,
+        };
+      }
+      return {
+        default_mode: $('defaultMode').value,
+        default_percent: Number($('defaultPercent').value) || 0,
+        max_shade: Number($('maxShade').value),
+        max_uplift: Number($('maxUplift').value),
+        sources,
+      };
+    }
+
+    function fillConfigForm(cfg) {
+      $('defaultMode').value = cfg.default_mode || 'off';
+      $('defaultPercent').value = cfg.default_percent ?? 0;
+      $('maxShade').value = cfg.max_shade ?? 0.30;
+      $('maxUplift').value = cfg.max_uplift ?? 0.15;
+      const src = cfg.sources || {};
+      sourceRows = Object.keys(src).sort().map(id => ({
+        id,
+        mode: src[id].mode || 'off',
+        percent: src[id].percent ?? 0,
+      }));
+      renderSourceRows();
+    }
+
+    function formatFanout(res) {
+      const s = res.summary || {};
+      const lines = [
+        `область=${res.scope || ''} ок=${s.ok || 0}/${s.total || 0}` +
+          (s.failed ? ` ошибок=${s.failed}` : ''),
+      ];
+      for (const h of (res.hosts || [])) {
+        lines.push(`${h.ok ? 'OK' : 'FAIL'}  ${h.host}${h.error ? '  ' + h.error : ''}`);
+      }
+      return lines.join('\n');
+    }
+
+    async function loadControl() {
+      $('controlError').hidden = true;
+      try {
+        const [cfg, st] = await Promise.all([
+          fetch('/api/control/config').then(r => r.json()),
+          fetch('/api/control/status?scope=all').then(r => r.json()),
+        ]);
+        if (cfg.detail) throw new Error(typeof cfg.detail === 'string' ? cfg.detail : JSON.stringify(cfg.detail));
+        if (st.detail) throw new Error(typeof st.detail === 'string' ? st.detail : JSON.stringify(st.detail));
+        fillConfigForm(cfg.config || {});
+        const sum = st.summary || {};
+        const localDis = !!(st.local && st.local.disabled);
+        const canary = (st.hosts || []).find(h => h.host === (st.canary || 'adfe103'));
+        const canaryDis = canary && canary.ok ? !!canary.disabled : localDis;
+        $('killStatus').innerHTML = canaryDis
+          ? `Сейчас: <strong class="on">ВЫКЛЮЧЕН</strong> (disable на canary` +
+            (sum.disabled != null ? `, FE выкл.=${sum.disabled}/${sum.ok}` : '') + `)`
+          : `Сейчас: <strong class="off">включён</strong> (disable снят` +
+            (sum.enabled != null ? `, FE вкл.=${sum.enabled}/${sum.ok}` : '') + `)`;
+        const hosts = st.hosts || [];
+        if (!hosts.length) {
+          $('hostTable').innerHTML = `<div class="empty">нет данных о хостах</div>`;
+        } else {
+          $('hostTable').innerHTML = `<table><thead><tr>
+            <th>хост</th><th>ssh</th><th>disable</th><th>sources</th><th>default</th><th>ошибка</th>
+          </tr></thead><tbody>${hosts.map(h => {
+            const src = h.config && h.config.sources ? Object.keys(h.config.sources).join(', ') : '—';
+            const def = h.config
+              ? `${h.config.default_mode}/${h.config.default_percent}%`
+              : '—';
+            return `<tr>
+              <td>${h.host}</td>
+              <td>${h.ok ? 'ok' : 'fail'}</td>
+              <td>${h.ok ? (h.disabled ? 'ON' : 'off') : '—'}</td>
+              <td>${src}</td>
+              <td>${def}</td>
+              <td>${h.error || ''}</td>
+            </tr>`;
+          }).join('')}</tbody></table>`;
+        }
+      } catch (e) {
+        $('controlError').hidden = false;
+        $('controlError').textContent = String(e.message || e);
+      }
+    }
+
+    async function postDisable(disabled) {
+      $('controlError').hidden = true;
+      $('killFanout').textContent = 'Применяю…';
+      try {
+        const res = await fetch('/api/control/disable', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ disabled, scope: $('killScope').value }),
+        }).then(r => r.json());
+        if (res.detail) throw new Error(typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
+        $('killFanout').textContent = formatFanout(res);
+        await loadControl();
+      } catch (e) {
+        $('controlError').hidden = false;
+        $('controlError').textContent = String(e.message || e);
+        $('killFanout').textContent = '';
+      }
+    }
+
+    async function saveConfig() {
+      $('controlError').hidden = true;
+      $('cfgFanout').textContent = 'Сохраняю…';
+      const config = collectConfig();
+      try {
+        const res = await fetch('/api/control/config', {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ config, scope: $('cfgScope').value }),
+        }).then(r => r.json());
+        if (res.detail) throw new Error(typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
+        $('cfgFanout').textContent = formatFanout(res);
+        fillConfigForm(res.config || config);
+        await loadControl();
+      } catch (e) {
+        $('controlError').hidden = false;
+        $('controlError').textContent = String(e.message || e);
+        $('cfgFanout').textContent = '';
+      }
+    }
+
+    async function suggestSources() {
+      try {
+        const res = await fetch('/api/control/known_sources?days=7').then(r => r.json());
+        if (res.detail) throw new Error(typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
+        const existing = new Set(sourceRows.map(r => r.id));
+        for (const row of (res.from_events || [])) {
+          const id = row.source_id;
+          if (!id || existing.has(id)) continue;
+          sourceRows.push({ id, mode: 'shadow', percent: 0 });
+          existing.add(id);
+        }
+        sourceRows.sort((a, b) => a.id.localeCompare(b.id));
+        renderSourceRows();
+      } catch (e) {
+        $('controlError').hidden = false;
+        $('controlError').textContent = String(e.message || e);
+      }
+    }
+
+    $('tabAnalytics').onclick = () => showTab('analytics');
+    $('tabControl').onclick = () => showTab('control');
+    $('reload').onclick = loadAnalytics;
     $('csv').onclick = () => { window.location = '/api/by_source.csv?' + params(); };
-    $('period').onchange = load;
-    load();
+    $('period').onchange = loadAnalytics;
+    $('btnDisable').onclick = () => {
+      if (!confirm('Выключить bid price на выбранной области? Ставки перестанут оптимизироваться.')) return;
+      postDisable(true);
+    };
+    $('btnEnable').onclick = () => postDisable(false);
+    $('btnRefreshControl').onclick = loadControl;
+    $('btnAddSource').onclick = () => {
+      sourceRows.push({ id: '', mode: 'shadow', percent: 10 });
+      renderSourceRows();
+    };
+    $('btnSuggestSources').onclick = suggestSources;
+    $('btnSaveConfig').onclick = () => {
+      const scope = $('cfgScope').value;
+      const msg = scope === 'all'
+        ? 'Раскатить конфиг на ВСЕ FE?'
+        : 'Применить конфиг только на canary (adfe103)?';
+      if (!confirm(msg)) return;
+      saveConfig();
+    };
+
+    loadAnalytics();
   </script>
 </body>
 </html>

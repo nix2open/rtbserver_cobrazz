@@ -6,6 +6,7 @@
 #include <sstream>
 #include <cstdio>
 #include <utility>
+#include <type_traits>
 
 #include <LogCommons/LogSaverBaseImpl.hpp>
 
@@ -193,6 +194,10 @@ namespace AdServer::LogProcessing
     void
     save_i_(const CollectorT& collector) /*throw(CsvException)*/;
 
+    void
+    write_csv_file_(const CollectorT& collector, const char* base_name)
+      /*throw(CsvException)*/;
+
   private:
     const std::string path_;
   };
@@ -208,16 +213,46 @@ namespace AdServer::LogProcessing
     }
   }
 
+  namespace Detail
+  {
+    template <typename T>
+    class HasClickhouseCsvBaseName
+    {
+      template <typename U>
+      static auto test(int) -> decltype(U::clickhouse_csv_base_name(), std::true_type());
+      template <typename>
+      static std::false_type test(...);
+
+    public:
+      static constexpr bool value = decltype(test<T>(0))::value;
+    };
+  }
+
   template <class LogExtTraits>
   inline
   void
   GenericLogCsvSaverImpl<LogExtTraits>::save_i_(const CollectorT& collector)
     /*throw(CsvException)*/
   {
+    write_csv_file_(collector, LogExtTraits::csv_base_name());
+    if constexpr (Detail::HasClickhouseCsvBaseName<LogExtTraits>::value)
+    {
+      write_csv_file_(collector, LogExtTraits::clickhouse_csv_base_name());
+    }
+  }
+
+  template <class LogExtTraits>
+  inline
+  void
+  GenericLogCsvSaverImpl<LogExtTraits>::write_csv_file_(
+    const CollectorT& collector,
+    const char* base_name)
+    /*throw(CsvException)*/
+  {
     StringPair filenames;
     try
     {
-      LogFileNameInfo name_info(LogExtTraits::csv_base_name());
+      LogFileNameInfo name_info(base_name);
       name_info.format = LogFileNameInfo::LFNF_CSV;
       filenames = make_log_file_name_pair(name_info, path_);
       std::ofstream ofs(filenames.second.c_str());

@@ -223,6 +223,22 @@ WORKER_STOP_POLL_PERIOD = 0.1
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGUSR1, signal.SIGHUP)
 
 
+
+_STAT_TABLES_PATH = os.path.join(
+  os.path.dirname(os.path.abspath(__file__)), 'LogGeneralizerStatTables.py')
+try:
+  import importlib.util as _importlib_util
+  _STAT_TABLES_SPEC = _importlib_util.spec_from_file_location(
+    'LogGeneralizerStatTables', _STAT_TABLES_PATH)
+  _STAT_TABLES_MOD = _importlib_util.module_from_spec(_STAT_TABLES_SPEC)
+  _STAT_TABLES_SPEC.loader.exec_module(_STAT_TABLES_MOD)
+  LOG_GENERALIZER_STAT_TABLES = _STAT_TABLES_MOD.LOG_GENERALIZER_STAT_TABLES
+  REQUEST_STATS_PROJECTION_QUERY = _STAT_TABLES_MOD.REQUEST_STATS_PROJECTION_QUERY
+except Exception:
+  LOG_GENERALIZER_STAT_TABLES = ()
+  REQUEST_STATS_PROJECTION_QUERY = None
+
+
 MIGRATIONS = (
   Migration(
     1,
@@ -253,6 +269,14 @@ MIGRATIONS = (
     'bid_price_events_ttl_60d',
     "ALTER TABLE bid_price_events MODIFY TTL event_date + INTERVAL 60 DAY DELETE",
   ),
+) + (
+  (
+    Migration(
+      6,
+      'request_stats_hourly_projection_cc_tag',
+      REQUEST_STATS_PROJECTION_QUERY,
+    ),
+  ) if REQUEST_STATS_PROJECTION_QUERY else ()
 )
 
 
@@ -734,6 +758,15 @@ class ChannelTriggerStatsUploader(ClickhouseCsvUploader) :
       logger = logger,
       create_table_query = CHANNEL_TRIGGER_STATS_CREATE_TABLE_QUERY)
 
+class LogGeneralizerStatUploader(ClickhouseCsvUploader) :
+  def __init__(self, config, table_spec, logger = None) :
+    super().__init__(
+      config,
+      'LogGeneralizerStatClickhouseAdapter.py',
+      table_spec['table'],
+      logger = logger,
+      create_table_query = table_spec['create_table_query'])
+
 
 def check_stat_files(
     interrupter,
@@ -1060,6 +1093,10 @@ def main() :
   channel_trigger_uploader = ChannelTriggerStatsUploader(config, logger = logger)
   processors['ChannelTriggerStatsCH'] = channel_trigger_uploader
   processors['ChannelTriggerImpStatsCH'] = channel_trigger_uploader
+
+  for table_spec in LOG_GENERALIZER_STAT_TABLES:
+    processors[table_spec['file_prefix']] = LogGeneralizerStatUploader(
+      config, table_spec, logger = logger)
 
   for processor in set(processors.values()):
     processor.init_storage()

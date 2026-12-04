@@ -52,6 +52,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ActionRequests"; }
 
+    static const char* clickhouse_csv_base_name() { return "ActionRequestsCH"; }
+
     static const char* csv_header()
     {
       return "action_date,colo_id,action_id,country_code,action_referrer_url,"
@@ -97,6 +99,8 @@ namespace AdServer::LogProcessing
   struct ActionStatCsvTraits: ActionStatTraits
   {
     static const char* csv_base_name() { return "ActionStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "ActionStatsCH"; }
 
     static const char* csv_header()
     {
@@ -149,6 +153,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "AdvertiserUserStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "AdvertiserUserStatsCH"; }
+
     static const char* csv_header()
     {
       return "adv_sdate,adv_account_id,last_appearance_date,unique_users,"
@@ -194,6 +200,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "CampaignUserStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "CampaignUserStatsCH"; }
+
     static const char* csv_header()
     {
       return "adv_sdate,colo_id,campaign_id,last_appearance_date,unique_users";
@@ -237,6 +245,8 @@ namespace AdServer::LogProcessing
   struct CcgUserStatCsvTraits: CcgUserStatTraits
   {
     static const char* csv_base_name() { return "CcgUserStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "CcgUserStatsCH"; }
 
     static const char* csv_header()
     {
@@ -285,6 +295,8 @@ namespace AdServer::LogProcessing
     {
       return "CcStatsDaily";
     }
+
+    static const char* clickhouse_csv_base_name() { return "CcStatsDailyCH"; }
 
     static const char*
     csv_header() noexcept
@@ -336,6 +348,8 @@ namespace AdServer::LogProcessing
       return "CcgStatsDaily";
     }
 
+    static const char* clickhouse_csv_base_name() { return "CcgStatsDailyCH"; }
+
     static const char*
     csv_header() noexcept
     {
@@ -382,6 +396,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "CcUserStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "CcUserStatsCH"; }
+
     static const char* csv_header()
     {
       return "adv_sdate,colo_id,cc_id,last_appearance_date,unique_users";
@@ -425,6 +441,8 @@ namespace AdServer::LogProcessing
   struct CcgKeywordStatCsvTraits: CcgKeywordStatTraits
   {
     static const char* csv_base_name() { return "CcgKeywordStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "CcgKeywordStatsCH"; }
 
     static const char* csv_header()
     {
@@ -473,6 +491,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "CcgSelectionFailure"; }
 
+    static const char* clickhouse_csv_base_name() { return "CcgSelectionFailureCH"; }
+
     static const char* csv_header()
     {
       return "adv_sdate,ccg_id,combination_mask,requests";
@@ -513,6 +533,8 @@ namespace AdServer::LogProcessing
   struct ChannelCountStatCsvTraits: ChannelCountStatTraits
   {
     static const char* csv_base_name() { return "ChannelCountStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "ChannelCountStatsCH"; }
 
     static const char* csv_header()
     {
@@ -557,6 +579,8 @@ namespace AdServer::LogProcessing
   struct ChannelHitStatCsvTraits: ChannelHitStatTraits
   {
     static const char* csv_base_name() { return "ChannelInventory"; }
+
+    static const char* clickhouse_csv_base_name() { return "ChannelInventoryCH"; }
 
     static const char* csv_header()
     {
@@ -604,6 +628,8 @@ namespace AdServer::LogProcessing
   struct ChannelImpInventoryCsvTraits: ChannelImpInventoryTraits
   {
     static const char* csv_base_name() { return "ChannelImpInventory"; }
+
+    static const char* clickhouse_csv_base_name() { return "ChannelImpInventoryCH"; }
 
     static const char* csv_header()
     {
@@ -672,6 +698,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ChannelInventory"; }
 
+    static const char* clickhouse_csv_base_name() { return "ChannelInventoryCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,channel_id,sum_ecpm,active_user_count,"
@@ -717,6 +745,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ChannelInventoryEstimStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "ChannelInventoryEstimStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,channel_id,match_level,users_regular,users_from_now";
@@ -759,6 +789,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ChannelOverlapUserStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "ChannelOverlapUserStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,channel1_id,channel2_id,unique_users";
@@ -799,6 +831,8 @@ namespace AdServer::LogProcessing
   struct ChannelPerformanceCsvTraits: ChannelPerformanceTraits
   {
     static const char* csv_base_name() { return "ChannelPerformance"; }
+
+    static const char* clickhouse_csv_base_name() { return "ChannelPerformanceCH"; }
 
     static const char* csv_header()
     {
@@ -846,6 +880,8 @@ namespace AdServer::LogProcessing
   struct ChannelPriceRangeCsvTraits: ChannelPriceRangeTraits
   {
     static const char* csv_base_name() { return "ChannelInventoryByCpm"; }
+
+    static const char* clickhouse_csv_base_name() { return "ChannelInventoryByCpmCH"; }
 
     static const char* csv_header()
     {
@@ -957,6 +993,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "CmpStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "CmpStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,cc_id,channel_rate_id,channel_id,"
@@ -1011,6 +1049,8 @@ namespace AdServer::LogProcessing
   struct CreativeStatCsvTraits: CreativeStatTraits
   {
     static const char* csv_base_name() { return "RequestStatsHourly"; }
+
+    static const char* clickhouse_csv_base_name() { return "RequestStatsHourlyCH"; }
 
     static const char* csv_header()
     {
@@ -1070,6 +1110,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "PostClickStatsHourly"; }
 
+    static const char* clickhouse_csv_base_name() { return "PostClickStatsHourlyCH"; }
+
     static const char* csv_header()
     {
       return "sdate,adv_sdate,colo_id,pub_account_id,tag_id,size_id,country_code,"
@@ -1124,6 +1166,8 @@ namespace AdServer::LogProcessing
       return "PostImpStatsHourly";
     }
 
+    static const char* clickhouse_csv_base_name() { return "PostImpStatsHourlyCH"; }
+
     static const char* csv_header()
     {
       return
@@ -1173,6 +1217,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ColoStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "ColoStatsCH"; }
+
     static const char* csv_header()
     {
       return "colo_id,last_channel_update,last_campaign_update,software_version";
@@ -1208,6 +1254,8 @@ namespace AdServer::LogProcessing
   struct ColoUserStatCsvTraits: ColoUserStatTraits
   {
     static const char* csv_base_name() { return "ColoUserStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "ColoUserStatsCH"; }
 
     static const char* csv_header()
     {
@@ -1256,6 +1304,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "DeviceChannelCountStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "DeviceChannelCountStatsCH"; }
+
     static const char* csv_header()
     {
       return "isp_sdate,colo_id,device_channel_id,channel_type,channel_count,"
@@ -1300,6 +1350,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "ExpressionPerformance"; }
 
+    static const char* clickhouse_csv_base_name() { return "ExpressionPerformanceCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,cc_id,expression,imps_verified,clicks,actions";
@@ -1343,6 +1395,8 @@ namespace AdServer::LogProcessing
   struct GlobalColoUserStatCsvTraits: GlobalColoUserStatTraits
   {
     static const char* csv_base_name() { return "GlobalColoUserStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "GlobalColoUserStatsCH"; }
 
     static const char* csv_header()
     {
@@ -1396,6 +1450,8 @@ namespace AdServer::LogProcessing
       return "PageLoadsDaily";
     }
 
+    static const char* clickhouse_csv_base_name() { return "PageLoadsDailyCH"; }
+
     static const char*
     csv_header() noexcept
     {
@@ -1442,6 +1498,8 @@ namespace AdServer::LogProcessing
   struct PassbackStatCsvTraits: PassbackStatTraits
   {
     static const char* csv_base_name() { return "PassbackStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "PassbackStatsCH"; }
 
     static const char* csv_header()
     {
@@ -1491,6 +1549,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "SearchEngineStatsDaily"; }
 
+    static const char* clickhouse_csv_base_name() { return "SearchEngineStatsDailyCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,search_engine_id,host_name,hits,hits_empty_page";
@@ -1534,6 +1594,8 @@ namespace AdServer::LogProcessing
   struct SearchTermStatCsvTraits: SearchTermStatTraits
   {
     static const char* csv_base_name() { return "SearchTermStatsDaily"; }
+
+    static const char* clickhouse_csv_base_name() { return "SearchTermStatsDailyCH"; }
 
     static const char* csv_header()
     {
@@ -1673,6 +1735,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "SiteUserStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "SiteUserStatsCH"; }
+
     static const char* csv_header()
     {
       return "isp_sdate,colo_id,site_id,last_appearance_date,unique_users";
@@ -1721,6 +1785,8 @@ namespace AdServer::LogProcessing
       return "TagAuctionStats";
     }
 
+    static const char* clickhouse_csv_base_name() { return "TagAuctionStatsCH"; }
+
     static const char*
     csv_header() noexcept
     {
@@ -1765,6 +1831,8 @@ namespace AdServer::LogProcessing
   struct TagPositionStatCsvTraits: TagPositionStatTraits
   {
     static const char* csv_base_name() { return "TagPositionStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "TagPositionStatsCH"; }
 
     static const char* csv_header()
     {
@@ -1814,6 +1882,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "UserAgentStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "UserAgentStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,user_agent,requests,channels,platforms";
@@ -1861,6 +1931,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "UserPropertyStats"; }
 
+    static const char* clickhouse_csv_base_name() { return "UserPropertyStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,property_name,property_value,isp_sdate,user_status,"
@@ -1904,6 +1976,8 @@ namespace AdServer::LogProcessing
   {
     static const char* csv_base_name() { return "WebStats-2"; }
 
+    static const char* clickhouse_csv_base_name() { return "WebStatsCH"; }
+
     static const char* csv_header()
     {
       return "sdate,colo_id,ct,curct,browser,os,web_operation_id,result,"
@@ -1945,6 +2019,8 @@ namespace AdServer::LogProcessing
   struct CampaignReferrerStatCsvTraits: CampaignReferrerStatTraits
   {
     static const char* csv_base_name() { return "CcgSiteReferrerStats"; }
+
+    static const char* clickhouse_csv_base_name() { return "CcgSiteReferrerStatsCH"; }
 
     static const char* csv_header()
     {

@@ -1,0 +1,47 @@
+-- RSH rollup vitrines in ClickHouse (PG mirror in database `stat`).
+--
+-- Source of truth on postdb00:
+--   merger rule destinations / statdml.saverequeststatshourly
+--     → loads requeststatshourly_tmp
+--     → statdml._propagate_rshtmp_data()
+--       → statdml.store_aggregated_data(...) into:
+--
+-- Daily / monthly (partitioned in PG by country + date):
+--   advertiserstatsdaily, advertiserstatsdailycountry, advertiserstatsmonthly,
+--   advertiserdevicestatsdaily, ccgdevicestatsdaily,
+--   publisherstatsdaily, publisherstatsdailycountry,
+--   ispstatsdaily, ispstatsdailycountry, ispcampaignstatsdaily,
+--   campaignstatsdaily, campaignstatsdailycountry,
+--   ccgstatsdaily, ccgstatsdailycountry, ccgchannelusagestatsdaily,
+--   ccpubstatsdaily, requeststatsdailycountry, requeststatsdailyisp,
+--   historyctrstatshourly
+--
+-- Totals / snapshots (no date key; cumulative upsert in PG):
+--   advertiserstatstotal, advertiserstatstotalbi,
+--   publisherstatstotal, publisherstatstotalbi,
+--   ispstatstotal, ispstatstotalbi,
+--   ccgstatstotal, ccgsiteusagestatstotal, ccgchannelusagestatstotal,
+--   historyctrstatstotal, historyctrstatstow
+--
+-- BI layer in PG is thin views over these tables (e.g. bi.advertiserstatsdaily_).
+-- In CH we keep base tables only; query them directly.
+--
+-- Important: several advertiser/campaign/ccg rollups LEFT JOIN
+-- billing.invoicedatastage for credited_* columns. A pure
+-- SELECT … FROM requeststatshourly GROUP BY therefore matches imps/clicks/spend
+-- but not credited_* unless invoicedata is also available in CH.
+--
+-- Population strategy for CH:
+--   1) Historical + ongoing fidelity: PG → CH copy
+--      scripts/stats/pg_stats_to_clickhouse_backfill.py  (TABLES=RSH_ROLLUPS)
+--      scripts/stats/sync_rsh_rollups_pg_to_ch.sh        (last N days)
+--   2) CH-native recalc (metrics from RSH, credited_*=0):
+--      scripts/stats/rebuild_rsh_rollups_from_ch.sql
+--
+-- Tables themselves are created by the backfill script as SummingMergeTree
+-- with PARTITION BY toYYYYMM(date) and ORDER BY all non-metric dimensions
+-- (same pattern as other LG stats mirrors).
+--
+-- CH-native RSH→rollup SQL is intentionally minimal: public RSH lacks
+-- adv_sdate / campaign_id / ccg_id / creative_id and credited_* needs
+-- billing.invoicedatastage. See scripts/stats/rebuild_rsh_rollups_from_ch.sql.

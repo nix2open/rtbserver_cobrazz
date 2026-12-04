@@ -33,6 +33,22 @@ namespace AdServer::LogProcessing
     std::string bidfloor_cur = "RUB";
     double bidfloor = 0;
     unsigned long long uid_hash = 0;
+    // Expanded OpenRTB dims (CSV columns appended; keep order stable).
+    std::string make;
+    std::string model;
+    std::string os_version;
+    std::string carrier;
+    std::string language;
+    std::string connection_type;
+    std::string api;
+    std::string auction_type;
+    std::string private_auction;
+    std::string instl;
+    std::string rewarded;
+    std::string skippable;
+    std::string video_placement;
+    std::string secure;
+    std::string has_device_id;
   };
 
   using InventorySampleCollector = SeqCollector<InventorySampleData>;
@@ -51,7 +67,10 @@ namespace AdServer::LogProcessing
     {
       return "Timestamp,RequestID,SampleRate,SampleTier,SSP,InventoryType,"
         "Country,Region,DeviceType,OS,AdFormat,Size,PublisherID,Domain,"
-        "AppBundle,TagID,UserKnown,DealID,BidfloorCur,Bidfloor,UidHash";
+        "AppBundle,TagID,UserKnown,DealID,BidfloorCur,Bidfloor,UidHash,"
+        "Make,Model,OSVersion,Carrier,Language,ConnectionType,API,"
+        "AuctionType,PrivateAuction,Instl,Rewarded,Skippable,VideoPlacement,"
+        "Secure,HasDeviceId";
     }
 
     static std::ostream&

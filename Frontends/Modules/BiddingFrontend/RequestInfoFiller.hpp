@@ -332,6 +332,21 @@ namespace AdServer::Bidding
         ext_user_ids(request_arena_.get()),
         additional_info(),
         keywords(request_arena_.get()),
+        inv_make(request_arena_.get()),
+        inv_model(request_arena_.get()),
+        inv_os_version(request_arena_.get()),
+        inv_carrier(request_arena_.get()),
+        inv_language(request_arena_.get()),
+        inv_connection_type(request_arena_.get()),
+        inv_api(request_arena_.get()),
+        inv_deal_id(request_arena_.get()),
+        inv_video_placement(request_arena_.get()),
+        inv_instl(0),
+        inv_rewarded(0),
+        inv_skippable(0),
+        inv_secure(0),
+        inv_has_device_id(0),
+        inv_private_auction(),
         ad_slots(request_arena_.get()),
         page_keywords(request_arena_.get()),
         url_keywords(request_arena_.get()),
@@ -481,6 +496,23 @@ namespace AdServer::Bidding
     Generics::MonoVector<Generics::MonoString> ext_user_ids;
     AdditionalInfo additional_info;
     Generics::MonoString keywords;
+
+    // Inventory planning snapshot (filled from OpenRTB context / first imp).
+    Generics::MonoString inv_make;
+    Generics::MonoString inv_model;
+    Generics::MonoString inv_os_version;
+    Generics::MonoString inv_carrier;
+    Generics::MonoString inv_language;
+    Generics::MonoString inv_connection_type;
+    Generics::MonoString inv_api;
+    Generics::MonoString inv_deal_id;
+    Generics::MonoString inv_video_placement;
+    unsigned char inv_instl = 0;
+    unsigned char inv_rewarded = 0;
+    unsigned char inv_skippable = 0;
+    unsigned char inv_secure = 0;
+    unsigned char inv_has_device_id = 0;
+    std::optional<long> inv_private_auction;
 
     bool fill_track_pixel = false;
     bool fill_iurl = false;

@@ -1,0 +1,18 @@
+[Unit]
+Description=Inventory Planning UI (BFF + static)
+After=network.target
+
+[Service]
+Type=simple
+User=nikolay_fedorenko
+Group=nikolay_fedorenko
+WorkingDirectory=/opt/inventory-planning-ui
+EnvironmentFile=/opt/inventory-planning-ui/config.env
+ExecStart=/opt/inventory-planning-ui/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 3081 --app-dir /opt/inventory-planning-ui/backend
+Restart=on-failure
+RestartSec=3
+StandardOutput=append:/opt/inventory-planning-ui/logs/app.log
+StandardError=append:/opt/inventory-planning-ui/logs/error.log
+
+[Install]
+WantedBy=multi-user.target

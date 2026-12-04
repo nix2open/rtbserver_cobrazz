@@ -582,6 +582,10 @@ namespace AdServer::Bidding
     std::string_view macmd5;
     std::string_view language;
     std::string_view carrier;
+    std::string_view make;
+    std::string_view model;
+    std::string_view osv;
+    std::optional<long> connectiontype;
 
     Generics::MonoVector<std::string_view> currencies;
     std::string_view required_category;

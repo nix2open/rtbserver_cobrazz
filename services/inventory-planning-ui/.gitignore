@@ -1,0 +1,9 @@
+.venv/
+node_modules/
+frontend/node_modules/
+backend/static/
+**/__pycache__/
+*.pyc
+config.env
+logs/
+.DS_Store

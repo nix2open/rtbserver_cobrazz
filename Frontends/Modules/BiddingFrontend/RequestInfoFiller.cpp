@@ -3015,6 +3015,72 @@ namespace AdServer::Bidding
       }
     }
 
+    // Inventory planning dims (cheap copy; used only if sample gate keeps).
+    request_info.inv_make.assign(context.make.data(), context.make.size());
+    request_info.inv_model.assign(context.model.data(), context.model.size());
+    request_info.inv_os_version.assign(context.osv.data(), context.osv.size());
+    request_info.inv_carrier.assign(context.carrier.data(), context.carrier.size());
+    request_info.inv_language.assign(context.language.data(), context.language.size());
+    if (context.connectiontype.has_value())
+    {
+      char buf[32];
+      const int n = ::snprintf(buf, sizeof(buf), "%ld", *context.connectiontype);
+      if (n > 0)
+      {
+        request_info.inv_connection_type.assign(buf, static_cast<std::size_t>(n));
+      }
+    }
+    request_info.inv_secure =
+      ((!context.ad_slots.empty() && context.ad_slots.front().secure) || context.secure) ? 1 : 0;
+    request_info.inv_has_device_id =
+      (!request_info.idfa.empty() || !request_info.advertising_id.empty()) ? 1 : 0;
+    if (!context.ad_slots.empty())
+    {
+      const auto& slot = context.ad_slots.front();
+      request_info.inv_instl = slot.instl ? 1 : 0;
+      request_info.inv_private_auction = slot.private_auction;
+      if (!slot.deal_id.empty())
+      {
+        request_info.inv_deal_id.assign(slot.deal_id.data(), slot.deal_id.size());
+      }
+      if (slot.video_placement.has_value())
+      {
+        const std::string_view plc =
+          openrtb_video_placement_to_string_(
+            static_cast<unsigned int>(*slot.video_placement));
+        request_info.inv_video_placement.assign(plc.data(), plc.size());
+      }
+      if (!slot.video_reward.empty())
+      {
+        request_info.inv_rewarded = *slot.video_reward ? 1 : 0;
+      }
+      if (!slot.video_skip.empty())
+      {
+        request_info.inv_skippable = *slot.video_skip ? 1 : 0;
+      }
+      if (!slot.video_api.fail() && !slot.video_api->empty())
+      {
+        std::string api_joined;
+        api_joined.reserve(slot.video_api->size() * 4);
+        bool first = true;
+        for (const unsigned long api_id : *slot.video_api)
+        {
+          if (!first)
+          {
+            api_joined.push_back('|');
+          }
+          first = false;
+          char buf[32];
+          const int n = ::snprintf(buf, sizeof(buf), "%lu", api_id);
+          if (n > 0)
+          {
+            api_joined.append(buf, static_cast<std::size_t>(n));
+          }
+        }
+        request_info.inv_api.assign(api_joined.data(), api_joined.size());
+      }
+    }
+
     // fill ext_track_params
     if (!context.puid1.empty() || !context.puid2.empty())
     {
@@ -6119,6 +6185,14 @@ namespace AdServer::Bidding
     add_string(parser, "device.macmd5", root_context, &JsonProcessingContext::macmd5);
     add_string(parser, "device.language", root_context, &JsonProcessingContext::language);
     add_string(parser, "device.carrier", root_context, &JsonProcessingContext::carrier);
+    add_string(parser, "device.make", root_context, &JsonProcessingContext::make);
+    add_string(parser, "device.model", root_context, &JsonProcessingContext::model);
+    add_string(parser, "device.osv", root_context, &JsonProcessingContext::osv);
+    add_optional_long(
+      parser,
+      "device.connectiontype",
+      root_context,
+      &JsonProcessingContext::connectiontype);
     add_integer_handler(
       parser,
       "device.devicetype",

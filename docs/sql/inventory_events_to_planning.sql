@@ -1,5 +1,8 @@
 -- Roll sampled bid events into inventory_planning_daily (planning tier).
--- Run after InventorySample lands in inventory_events_sample.
+-- Prefer the idempotent hourly job: bin/inventory_events_to_planning.sh
+-- (watermarked; safe to re-run). Manual full-day INSERT below doubles
+-- metrics if the day was already rolled — use only for one-shot backfill
+-- of an empty day.
 -- Usage: clickhouse-client --param_day='2026-11-24' < this file
 --   or set day inline.
 

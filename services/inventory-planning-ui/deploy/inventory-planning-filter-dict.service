@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh inventory planning filter dictionaries
+After=network.target
+
+[Service]
+Type=oneshot
+User=nikolay_fedorenko
+Group=nikolay_fedorenko
+Environment=CLICKHOUSE_HOST=click00
+Environment=SQL_DIR=/opt/inventory-planning-ui/sql
+Environment=LOG_DIR=/opt/inventory-planning-ui/logs
+ExecStart=/opt/inventory-planning-ui/deploy/refresh_filter_dict.sh

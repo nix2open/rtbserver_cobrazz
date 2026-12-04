@@ -86,7 +86,50 @@ Out идёт в **отдельный** каталог, не в `Geo.ram`:
 | FE out | `FCGIRtbServer/Out/InventorySample.ram/InventorySample_*.csv` |
 | SyncLogs | `adbe00:/opt/foros/server/var/log/Predictor/ResearchLogs/InventorySample` |
 | CH stage | `default.inventory_events_sample` |
-| Rollup | `docs/sql/inventory_events_to_planning.sql` → `inventory_planning_daily` |
+| Rollup | `bin/inventory_events_to_planning.sh` → `inventory_planning_daily` |
+
+## Rollup в отчёт (adbe00 → UI)
+
+Сырой stage уже пишется uploader’ом. Чтобы bid requests появились в UI
+(`v_inventory_planning_daily`), нужен почасовой rollup:
+
+```bash
+# на adbe00
+/opt/foros/server/bin/inventory_events_to_planning.sh status
+/opt/foros/server/bin/inventory_events_to_planning.sh once
+/opt/foros/server/bin/inventory_events_to_planning.sh backfill 2026-11-29 2026-11-30
+```
+
+Cron (`/etc/cron.d/inventory-planning-rollup`):
+
+- каждый час в :20 — `once` (час `now-2h`, лаг под SyncLogs/uploader)
+- 01:30 — `catchup-yesterday`
+
+Идемпотентность: таблица `inventory_planning_rollup_watermark`. Один час
+не льётся дважды (иначе AggregatingMergeTree удвоит метрики).
+
+Дни, залитые вручную до watermark, помечать:
+`inventory_events_to_planning.sh seed-day YYYY-MM-DD`.
+
+### Wins / показы
+
+Семпл пишет `bid_requests` с `imps=0`. Отдельный job заливает показы из
+`RImpression_recent` (100%, без экстраполяции):
+
+```bash
+/opt/foros/server/bin/inventory_wins_to_planning.sh once
+/opt/foros/server/bin/inventory_wins_to_planning.sh backfill 2026-11-25 2026-12-03
+```
+
+Cron (`/etc/cron.d/inventory-wins-rollup`): ежедневно 02:15 — `once` (вчера).
+
+`bid_requests` в UI уже экстраполированы (`× 1/sample_rate`, при 2% ≈ ×50).
+Показы — нет.
+
+### Новые срезы (make/model/carrier/…)
+
+DDL: `docs/sql/inventory_events_expand_dims.sql`.  
+FE пишет расширенный CSV после релиза бинаря; до релиза колонки пустые.
 
 Canary SyncLogs route сейчас ограничен **adfe103** (hot-patch на adbe00).
 В CMS (`SyncLogs.xsl`) маршрут на все FE — попадёт в config RPM при следующем cfgen.

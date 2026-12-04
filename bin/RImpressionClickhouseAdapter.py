@@ -36,7 +36,8 @@ if __name__ == "__main__":
     ('cr_alg_id', 24),
     ('predicted_cr', 25),
     ('win_price', 27),
-    ('viewability', 28),
+    ('actual_pub_payout', 28),
+    ('viewability', 29),
     ('ssp_tag_id', None),
     ('ssp_ctr', None),
     ('ssp_viewability', None),
@@ -60,8 +61,15 @@ if __name__ == "__main__":
       next(it)  # skip header - it contains problem
       for row in it:
         additional_info = {}
-        page_keywords = row[29] if len(row) >= 31 else ''
-        expected_post_actions = row[30] if len(row) >= 32 else ''
+        # New CSV: ... WinPrice, ActualPubPayout, Viewability, PageKeywords, Expected, Additional
+        # Old CSV: ... WinPrice, Viewability, PageKeywords, Expected, Additional
+        has_actual_pub_payout = len(row) >= 33
+        if has_actual_pub_payout:
+          page_keywords = row[30] if len(row) >= 32 else ''
+          expected_post_actions = row[31] if len(row) >= 33 else ''
+        else:
+          page_keywords = row[29] if len(row) >= 31 else ''
+          expected_post_actions = row[30] if len(row) >= 32 else ''
         if row:
           additional_info_raw = row[-1].strip()
           if additional_info_raw:
@@ -72,8 +80,13 @@ if __name__ == "__main__":
 
         values = []
         for field_name, field_index in field_filling:
-          if field_index is not None:
-            values.append(row[field_index])
+          if field_name == 'actual_pub_payout' and not has_actual_pub_payout:
+            values.append('')
+          elif field_index is not None:
+            if field_name == 'viewability' and not has_actual_pub_payout:
+              values.append(row[28] if len(row) > 28 else '')
+            else:
+              values.append(row[field_index] if field_index < len(row) else '')
           elif field_name == 'page_keywords':
             values.append(page_keywords)
           elif field_name == 'expected_post_actions':

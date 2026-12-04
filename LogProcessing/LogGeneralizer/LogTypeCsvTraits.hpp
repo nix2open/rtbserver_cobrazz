@@ -1020,7 +1020,8 @@ namespace AdServer::LogProcessing
         "delivery_threshold,ctr_reset_id,hid_profile,geo_channel_id,"
         "device_channel_id,imp,imp_unverified,clicks,actions,adv_amount,"
         "pub_amount,isp_amount,adv_comm_amount,pub_comm_amount,"
-        "adv_invoice_comm_amount,pub_amount_adv,isp_amount_adv";
+        "adv_invoice_comm_amount,pub_amount_adv,isp_amount_adv,"
+        "actual_pub_payout";
     }
 
     static std::ostream&
@@ -1060,7 +1061,9 @@ namespace AdServer::LogProcessing
         data.adv_comm_amount() << ',' <<
         data.pub_comm_amount() << ',' <<
         data.adv_payable_comm_amount() << ',' <<
-        data.pub_advcurrency_amount() << ',' << data.isp_advcurrency_amount();
+        data.pub_advcurrency_amount() << ',' <<
+        data.isp_advcurrency_amount() << ',' <<
+        data.actual_pub_payout();
 
       return os;
     }

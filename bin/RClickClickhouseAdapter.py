@@ -35,6 +35,7 @@ if __name__ == "__main__":
     ('cr_alg_id', None),
     ('predicted_cr', None),
     ('win_price', None),
+    ('actual_pub_payout', None),
     ('viewability', None),
     ('click_timestamp', 0),
     ('page_keywords', None),

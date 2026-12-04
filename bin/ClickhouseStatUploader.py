@@ -54,6 +54,7 @@ R_IMPRESSION_CREATE_TABLE_QUERY = (
   "cr_alg_id SimpleAggregateFunction(any, Nullable(String)), "
   "predicted_cr SimpleAggregateFunction(any, Nullable(Float64)), "
   "win_price SimpleAggregateFunction(any, Nullable(Float64)), "
+  "actual_pub_payout SimpleAggregateFunction(any, Nullable(Float64)), "
   "viewability SimpleAggregateFunction(any, Nullable(Int32)), "
   "click_timestamp SimpleAggregateFunction(any, Nullable(DateTime('UTC'))), "
   "ssp_tag_id SimpleAggregateFunction(any, Nullable(String)), "
@@ -252,6 +253,12 @@ MIGRATIONS = (
     5,
     'bid_price_events_ttl_60d',
     "ALTER TABLE bid_price_events MODIFY TTL event_date + INTERVAL 60 DAY DELETE",
+  ),
+  Migration(
+    6,
+    'rimpression_add_actual_pub_payout',
+    "ALTER TABLE RImpression ADD COLUMN IF NOT EXISTS actual_pub_payout "
+    "SimpleAggregateFunction(any, Nullable(Float64))",
   ),
 )
 

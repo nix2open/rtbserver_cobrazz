@@ -8,7 +8,7 @@ namespace AdServer::LogProcessing
 
   template <> const char* CreativeStatTraits::B::base_name_ = "CreativeStat";
   template <> const char* CreativeStatTraits::B::signature_ = "CreativeStat";
-  template <> const char* CreativeStatTraits::B::current_version_ = "3.5";
+  template <> const char* CreativeStatTraits::B::current_version_ = "3.6";
 
   const CreativeStatInnerKey::DeliveryThresholdT
     CreativeStatInnerKey::max_delivery_threshold_value_("1.0");
@@ -724,7 +724,7 @@ namespace AdServer::LogProcessing
       delivery_threshold_ <= max_delivery_threshold_value_;
   }
 
-  CreativeStatInnerData::CreativeStatInnerData()
+  CreativeStatInnerData_V_3_5::CreativeStatInnerData_V_3_5()
     : unverified_imps_(),
       imps_(),
       clicks_(),
@@ -739,7 +739,7 @@ namespace AdServer::LogProcessing
       isp_advcurrency_amount_(FixedNum::ZERO)
   {}
 
-  CreativeStatInnerData::CreativeStatInnerData(
+  CreativeStatInnerData_V_3_5::CreativeStatInnerData_V_3_5(
     long unverified_imps,
     long imps,
     long clicks,
@@ -767,7 +767,7 @@ namespace AdServer::LogProcessing
   {}
 
   bool
-  CreativeStatInnerData::operator==(const CreativeStatInnerData& rhs) const
+  CreativeStatInnerData_V_3_5::operator==(const CreativeStatInnerData_V_3_5& rhs) const
   {
     return this == &rhs ||
       (unverified_imps_ == rhs.unverified_imps_ &&
@@ -784,8 +784,8 @@ namespace AdServer::LogProcessing
         isp_advcurrency_amount_ == rhs.isp_advcurrency_amount_);
   }
 
-  CreativeStatInnerData&
-  CreativeStatInnerData::operator+=(const CreativeStatInnerData& rhs)
+  CreativeStatInnerData_V_3_5&
+  CreativeStatInnerData_V_3_5::operator+=(const CreativeStatInnerData_V_3_5& rhs)
   {
     unverified_imps_ += rhs.unverified_imps_;
     imps_ += rhs.imps_;
@@ -803,76 +803,191 @@ namespace AdServer::LogProcessing
   }
 
   long
-  CreativeStatInnerData::unverified_imps() const
+  CreativeStatInnerData_V_3_5::unverified_imps() const
   {
     return unverified_imps_;
   }
 
   long
-  CreativeStatInnerData::imps() const
+  CreativeStatInnerData_V_3_5::imps() const
   {
     return imps_;
   }
 
   long
-  CreativeStatInnerData::clicks() const
+  CreativeStatInnerData_V_3_5::clicks() const
   {
     return clicks_;
   }
 
   long
-  CreativeStatInnerData::actions() const
+  CreativeStatInnerData_V_3_5::actions() const
   {
     return actions_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::adv_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::adv_amount() const
   {
     return adv_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::pub_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::pub_amount() const
   {
     return pub_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::isp_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::isp_amount() const
   {
     return isp_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::adv_comm_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::adv_comm_amount() const
   {
     return adv_comm_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::pub_comm_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::pub_comm_amount() const
   {
     return pub_comm_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::adv_payable_comm_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::adv_payable_comm_amount() const
   {
     return adv_payable_comm_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::pub_advcurrency_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::pub_advcurrency_amount() const
   {
     return pub_advcurrency_amount_;
   }
 
-  const CreativeStatInnerData::FixedNum&
-  CreativeStatInnerData::isp_advcurrency_amount() const
+  const CreativeStatInnerData_V_3_5::FixedNum&
+  CreativeStatInnerData_V_3_5::isp_advcurrency_amount() const
   {
     return isp_advcurrency_amount_;
   }
+
+
+  CreativeStatInnerData::CreativeStatInnerData()
+    : unverified_imps_(),
+      imps_(),
+      clicks_(),
+      actions_(),
+      adv_amount_(FixedNum::ZERO),
+      pub_amount_(FixedNum::ZERO),
+      isp_amount_(FixedNum::ZERO),
+      adv_comm_amount_(FixedNum::ZERO),
+      pub_comm_amount_(FixedNum::ZERO),
+      adv_payable_comm_amount_(FixedNum::ZERO),
+      pub_advcurrency_amount_(FixedNum::ZERO),
+      isp_advcurrency_amount_(FixedNum::ZERO),
+      actual_pub_payout_(FixedNum::ZERO)
+  {}
+
+  CreativeStatInnerData::CreativeStatInnerData(
+    long unverified_imps,
+    long imps,
+    long clicks,
+    long actions,
+    const FixedNum& adv_amount,
+    const FixedNum& pub_amount,
+    const FixedNum& isp_amount,
+    const FixedNum& adv_comm_amount,
+    const FixedNum& pub_comm_amount,
+    const FixedNum& adv_payable_comm_amount,
+    const FixedNum& pub_advcurrency_amount,
+    const FixedNum& isp_advcurrency_amount,
+    const FixedNum& actual_pub_payout)
+    : unverified_imps_(unverified_imps),
+      imps_(imps),
+      clicks_(clicks),
+      actions_(actions),
+      adv_amount_(adv_amount),
+      pub_amount_(pub_amount),
+      isp_amount_(isp_amount),
+      adv_comm_amount_(adv_comm_amount),
+      pub_comm_amount_(pub_comm_amount),
+      adv_payable_comm_amount_(adv_payable_comm_amount),
+      pub_advcurrency_amount_(pub_advcurrency_amount),
+      isp_advcurrency_amount_(isp_advcurrency_amount),
+      actual_pub_payout_(actual_pub_payout)
+  {}
+
+  CreativeStatInnerData::CreativeStatInnerData(const CreativeStatInnerData_V_3_5& data)
+    : unverified_imps_(data.unverified_imps()),
+      imps_(data.imps()),
+      clicks_(data.clicks()),
+      actions_(data.actions()),
+      adv_amount_(data.adv_amount()),
+      pub_amount_(data.pub_amount()),
+      isp_amount_(data.isp_amount()),
+      adv_comm_amount_(data.adv_comm_amount()),
+      pub_comm_amount_(data.pub_comm_amount()),
+      adv_payable_comm_amount_(data.adv_payable_comm_amount()),
+      pub_advcurrency_amount_(data.pub_advcurrency_amount()),
+      isp_advcurrency_amount_(data.isp_advcurrency_amount()),
+      actual_pub_payout_(FixedNum::ZERO)
+  {}
+
+  bool
+  CreativeStatInnerData::operator==(const CreativeStatInnerData& rhs) const
+  {
+    return this == &rhs ||
+      (unverified_imps_ == rhs.unverified_imps_ &&
+        imps_ == rhs.imps_ &&
+        clicks_ == rhs.clicks_ &&
+        actions_ == rhs.actions_ &&
+        adv_amount_ == rhs.adv_amount_ &&
+        pub_amount_ == rhs.pub_amount_ &&
+        isp_amount_ == rhs.isp_amount_ &&
+        adv_comm_amount_ == rhs.adv_comm_amount_ &&
+        pub_comm_amount_ == rhs.pub_comm_amount_ &&
+        adv_payable_comm_amount_ == rhs.adv_payable_comm_amount_ &&
+        pub_advcurrency_amount_ == rhs.pub_advcurrency_amount_ &&
+        isp_advcurrency_amount_ == rhs.isp_advcurrency_amount_ &&
+        actual_pub_payout_ == rhs.actual_pub_payout_);
+  }
+
+  CreativeStatInnerData&
+  CreativeStatInnerData::operator+=(const CreativeStatInnerData& rhs)
+  {
+    unverified_imps_ += rhs.unverified_imps_;
+    imps_ += rhs.imps_;
+    clicks_ += rhs.clicks_;
+    actions_ += rhs.actions_;
+    adv_amount_ += rhs.adv_amount_;
+    pub_amount_ += rhs.pub_amount_;
+    isp_amount_ += rhs.isp_amount_;
+    adv_comm_amount_ += rhs.adv_comm_amount_;
+    pub_comm_amount_ += rhs.pub_comm_amount_;
+    adv_payable_comm_amount_ += rhs.adv_payable_comm_amount_;
+    pub_advcurrency_amount_ += rhs.pub_advcurrency_amount_;
+    isp_advcurrency_amount_ += rhs.isp_advcurrency_amount_;
+    actual_pub_payout_ += rhs.actual_pub_payout_;
+    return *this;
+  }
+
+  long CreativeStatInnerData::unverified_imps() const { return unverified_imps_; }
+  long CreativeStatInnerData::imps() const { return imps_; }
+  long CreativeStatInnerData::clicks() const { return clicks_; }
+  long CreativeStatInnerData::actions() const { return actions_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_amount() const { return adv_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_amount() const { return pub_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::isp_amount() const { return isp_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_comm_amount() const { return adv_comm_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_comm_amount() const { return pub_comm_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_payable_comm_amount() const { return adv_payable_comm_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_advcurrency_amount() const { return pub_advcurrency_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::isp_advcurrency_amount() const { return isp_advcurrency_amount_; }
+  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::actual_pub_payout() const { return actual_pub_payout_; }
 
   CreativeStatKey::CreativeStatKey()
   {}
@@ -958,6 +1073,25 @@ namespace AdServer::LogProcessing
   {
     BufferTabOutputArchive archive(out);
     archive << key;
+    return out;
+  }
+
+
+  FixedBufStream<TabCategory>&
+  operator>>(FixedBufStream<TabCategory>& is, CreativeStatInnerData_V_3_5& data)
+    /*throw(eh::Exception)*/
+  {
+    TokenizerInputArchive<Aux_::NoInvariants> ia(is);
+    ia >> data;
+    return is;
+  }
+
+  BufferWriter&
+  operator<<(BufferWriter& out, const CreativeStatInnerData_V_3_5& data)
+    /*throw(eh::Exception)*/
+  {
+    SimpleBufferTabOutputArchive archive(out);
+    archive << data;
     return out;
   }
 

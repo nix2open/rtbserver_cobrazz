@@ -67,7 +67,7 @@ namespace AdServer::LogProcessing
 
   template <class Archive>
   void
-  CreativeStatInnerData::serialize(Archive& archive)
+  CreativeStatInnerData_V_3_5::serialize(Archive& archive)
   {
     (archive
       & unverified_imps_
@@ -84,11 +84,32 @@ namespace AdServer::LogProcessing
       ^ isp_advcurrency_amount_;
   }
 
+  template <class Archive>
+  void
+  CreativeStatInnerData::serialize(Archive& archive)
+  {
+    (archive
+      & unverified_imps_
+      & imps_
+      & clicks_
+      & actions_
+      & adv_amount_
+      & pub_amount_
+      & isp_amount_
+      & adv_comm_amount_
+      & pub_comm_amount_
+      & adv_payable_comm_amount_
+      & pub_advcurrency_amount_
+      & isp_advcurrency_amount_)
+      ^ actual_pub_payout_;
+  }
+
   template <class Functor>
   void
   CreativeStatTraits::for_each_old(Functor& functor)
     /*throw(eh::Exception)*/
   {
     functor.template operator()<CreativeStatCollector_V_3_3, true>("3.3");
+    functor.template operator()<CreativeStatCollector_V_3_5, true>("3.5");
   }
 }

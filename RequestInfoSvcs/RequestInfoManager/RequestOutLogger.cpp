@@ -555,9 +555,11 @@ namespace AdServer::RequestInfoSvcs
           CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO,
+          CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO),
         STAT_REQUEST_NEGATIVE_ONE_(
           -1, 0, 0, 0,
+          CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO,
           CollectorT::DataT::DataT::FixedNum::ZERO,
@@ -590,6 +592,13 @@ namespace AdServer::RequestInfoSvcs
       }
     }
 
+    static RevenueDecimal
+    actual_pub_payout_of_(const RequestInfo& ri)
+    {
+      return RevenueDecimal::mul(
+        ri.pub_bid_cost, REVENUE_ONE + ri.pub_cost_coef, Generics::DMR_FLOOR);
+    }
+
     virtual void
     process_impression_impl(const RequestInfo& ri, const ProcessingState& processing_state)
       /*throw(eh::Exception)*/
@@ -608,7 +617,8 @@ namespace AdServer::RequestInfoSvcs
             ri.pub_comm_revenue.impression,
             ri.adv_payable_comm_amount.impression,
             ri.pub_revenue.convert_impression(ri.adv_revenue.currency_rate),
-            ri.isp_revenue.convert_impression(ri.adv_revenue.currency_rate)));
+            ri.isp_revenue.convert_impression(ri.adv_revenue.currency_rate),
+            actual_pub_payout_of_(ri)));
       }
       else if (processing_state.state == RequestInfo::RS_FRAUD ||
         processing_state.state == RequestInfo::RS_MOVED ||
@@ -625,7 +635,8 @@ namespace AdServer::RequestInfoSvcs
             RevenueDecimal(ri.pub_comm_revenue.impression).negate(),
             RevenueDecimal(ri.adv_payable_comm_amount.impression).negate(),
             RevenueDecimal(ri.pub_revenue.convert_impression(ri.adv_revenue.currency_rate)).negate(),
-            RevenueDecimal(ri.isp_revenue.convert_impression(ri.adv_revenue.currency_rate)).negate()));
+            RevenueDecimal(ri.isp_revenue.convert_impression(ri.adv_revenue.currency_rate)).negate(),
+            RevenueDecimal(actual_pub_payout_of_(ri)).negate()));
       }
     }
 
@@ -2739,11 +2750,21 @@ namespace AdServer::RequestInfoSvcs
             data.floor_cost = RevenueDecimal::div(
               RevenueDecimal::mul(info.pub_floor_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate, Generics::DDR_FLOOR);
+            // Outgoing SSP bid (with tags.cost_coef), same CPM units as bid_price.
+            data.actual_pub_payout = RevenueDecimal::div(
+              RevenueDecimal::mul(
+                RevenueDecimal::mul(
+                  info.pub_bid_cost, REVENUE_ONE + info.pub_cost_coef, Generics::DMR_FLOOR),
+                CPM_MULTILPIER,
+                Generics::DMR_FLOOR),
+              info.pub_revenue.currency_rate,
+              Generics::DDR_FLOOR);
           }
           else
           {
             data.bid_cost = RevenueDecimal::ZERO;
             data.floor_cost = RevenueDecimal::ZERO;
+            data.actual_pub_payout = RevenueDecimal::ZERO;
           }
 
           data.win_price = info.pub_revenue.sys_impression(CPM_MULTILPIER);

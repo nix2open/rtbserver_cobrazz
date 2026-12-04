@@ -565,6 +565,8 @@ namespace AdServer::Bidding
       }
 
       target.process_time = source.process_time();
+      target.ctr_time = source.ctr_time();
+      target.auction_time = source.auction_time();
       target.debug_info.colo_id = source.debug_info().colo_id();
       unpack_ids(source.debug_info().geo_channels(), target.debug_info.geo_channels);
       unpack_ids(source.debug_info().platform_channels(), target.debug_info.platform_channels);
@@ -2114,6 +2116,22 @@ namespace AdServer::Bidding
           GrpcAlgs::unpack_time(campaign_match_result->process_time);
       }
 
+      if (stats_.in())
+      {
+        if (!campaign_match_result->ctr_time.empty())
+        {
+          stats_->observe_stage(
+            ProcessingStage::Ctr,
+            GrpcAlgs::unpack_time(campaign_match_result->ctr_time));
+        }
+        if (!campaign_match_result->auction_time.empty())
+        {
+          stats_->observe_stage(
+            ProcessingStage::Auction,
+            GrpcAlgs::unpack_time(campaign_match_result->auction_time));
+        }
+      }
+
       if (check_interrupt_(FUN, Stage::CampaignSelection, request_task.get()))
       {
         flush_stats();
@@ -2679,6 +2697,7 @@ namespace AdServer::Bidding
         stats_->add_endpoint_timeout(
           request_task->metrics_path(),
           request_task->metrics_source());
+        stats_->observe_processing(ProcessingOutcome::Timeout, timeout);
       }
     }
 

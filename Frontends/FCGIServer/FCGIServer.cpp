@@ -335,6 +335,14 @@ namespace
     return name.substr(0, brace);
   }
 
+  bool
+  ends_with_(const std::string& value, const char* suffix)
+  {
+    const std::size_t suffix_len = std::char_traits<char>::length(suffix);
+    return value.size() >= suffix_len &&
+      value.compare(value.size() - suffix_len, suffix_len, suffix) == 0;
+  }
+
   std::string
   dump_metrics_prometheus(const Generics::CompositeMetricsProvider_var& metrics)
   {
@@ -344,8 +352,19 @@ namespace
       return out.str();
     }
 
+    const auto values = metrics->get_values();
+    std::set<std::string> histogram_families;
+    for (const auto& metric : values)
+    {
+      const std::string base = prometheus_metric_base_name_(metric.first);
+      if (ends_with_(base, "_bucket"))
+      {
+        histogram_families.insert(base.substr(0, base.size() - 7));
+      }
+    }
+
     std::set<std::string> type_emitted;
-    for (const auto& metric : metrics->get_values())
+    for (const auto& metric : values)
     {
       if (metric.first.find("_last_error_") != std::string::npos)
       {
@@ -356,10 +375,30 @@ namespace
         continue;
       }
 
-      const std::string base = prometheus_metric_base_name_(metric.first);
-      if (type_emitted.insert(base).second)
+      const std::string sample_base = prometheus_metric_base_name_(metric.first);
+      std::string type_name = sample_base;
+      const char* type = "counter";
+      if (ends_with_(sample_base, "_bucket"))
       {
-        out << "# TYPE " << base << " counter\n";
+        type_name = sample_base.substr(0, sample_base.size() - 7);
+        type = "histogram";
+      }
+      else if (ends_with_(sample_base, "_sum") &&
+        histogram_families.count(sample_base.substr(0, sample_base.size() - 4)))
+      {
+        type_name = sample_base.substr(0, sample_base.size() - 4);
+        type = "histogram";
+      }
+      else if (ends_with_(sample_base, "_count") &&
+        histogram_families.count(sample_base.substr(0, sample_base.size() - 6)))
+      {
+        type_name = sample_base.substr(0, sample_base.size() - 6);
+        type = "histogram";
+      }
+
+      if (type_emitted.insert(type_name).second)
+      {
+        out << "# TYPE " << type_name << ' ' << type << '\n';
       }
       out << metric.first << ' ';
       boost::apply_visitor(PrometheusMetricValueWriter(out), metric.second);

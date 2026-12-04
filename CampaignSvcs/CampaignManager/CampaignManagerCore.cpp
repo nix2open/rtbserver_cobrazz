@@ -962,6 +962,8 @@ namespace AdServer::CampaignSvcs
 
       Generics::Timer process_timer;
       process_timer.start();
+      auto ctr_time_us = std::make_shared<std::atomic<long long>>(0);
+      auto auction_time_us = std::make_shared<std::atomic<long long>>(0);
 
       GetAdDebugResult debug_info;
       GetAdDebugResult* request_debug_info = core_request_params.need_debug_info ? &debug_info : 0;
@@ -1076,6 +1078,8 @@ namespace AdServer::CampaignSvcs
         const Generics::Time session_start = core_request_params.session_start;
 
         auto request_params = std::make_shared<GetAdRequest>(std::move(core_request_params));
+        request_params->ctr_time_us = ctr_time_us;
+        request_params->auction_time_us = auction_time_us;
 
         FreqCapIdSet accumulated_full_freq_caps(request_params->resource());
         append(accumulated_full_freq_caps, request_params->full_freq_caps);
@@ -1210,6 +1214,12 @@ namespace AdServer::CampaignSvcs
 
       process_timer.stop();
       result.process_time = process_timer.elapsed_time();
+      {
+        const long long ctr_us = ctr_time_us->load(std::memory_order_relaxed);
+        const long long auction_us = auction_time_us->load(std::memory_order_relaxed);
+        result.ctr_time = Generics::Time(ctr_us / 1000000, ctr_us % 1000000);
+        result.auction_time = Generics::Time(auction_us / 1000000, auction_us % 1000000);
+      }
       result.debug_info.colo_id = debug_info.colo_id;
       result.debug_info.geo_channels = debug_info.geo_channels;
       result.debug_info.platform_channels = debug_info.platform_channels;
@@ -3545,6 +3555,12 @@ namespace AdServer::CampaignSvcs
           }
         }
       }
+      campaign_select_params.ctr_time_us_sink =
+        core_request_params.ctr_time_us ? core_request_params.ctr_time_us.get() : nullptr;
+      const long long ctr_before = core_request_params.ctr_time_us ?
+        core_request_params.ctr_time_us->load(std::memory_order_relaxed) : 0;
+      Generics::Timer auction_timer;
+      auction_timer.start();
       campaign_selector.select_campaigns(
         auction_type,
         second_auction_type,
@@ -3555,6 +3571,16 @@ namespace AdServer::CampaignSvcs
         weighted_campaign_keywords,
         weighted_campaign,
         select_result);
+      auction_timer.stop();
+      if (core_request_params.auction_time_us)
+      {
+        const long long ctr_delta = core_request_params.ctr_time_us ?
+          (core_request_params.ctr_time_us->load(std::memory_order_relaxed) - ctr_before) : 0;
+        const long long wall_us = auction_timer.elapsed_time().microseconds();
+        core_request_params.auction_time_us->fetch_add(
+          wall_us > ctr_delta ? wall_us - ctr_delta : 0,
+          std::memory_order_relaxed);
+      }
 
       assert(
         (weighted_campaign.get() || (

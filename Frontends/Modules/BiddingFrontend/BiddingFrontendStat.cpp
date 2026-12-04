@@ -343,6 +343,30 @@ namespace AdServer
   }
 
   void
+  StatHolder::observe_processing(
+    ProcessingOutcome outcome,
+    const Generics::Time& processing_time) noexcept
+  {
+    const auto index = static_cast<std::size_t>(outcome);
+    if (index < processing_latency_.size())
+    {
+      processing_latency_[index].observe(processing_time);
+    }
+  }
+
+  void
+  StatHolder::observe_stage(
+    ProcessingStage stage,
+    const Generics::Time& stage_time) noexcept
+  {
+    const auto index = static_cast<std::size_t>(stage);
+    if (index < stage_latency_.size())
+    {
+      stage_latency_[index].observe(stage_time);
+    }
+  }
+
+  void
   StatHolder::append_endpoint_metrics(
     Generics::MetricsProvider::MetricArray& result) noexcept
   {
@@ -383,6 +407,31 @@ namespace AdServer
       result.emplace_back(
         make_endpoint_metric_name_("rtb_nobid_responses_total", key.path, key.source),
         static_cast<long>(funnel.nobid_responses));
+    }
+  }
+
+  void
+  StatHolder::append_latency_metrics(
+    Generics::MetricsProvider::MetricArray& result) noexcept
+  {
+    for (std::size_t i = 0; i < processing_latency_.size(); ++i)
+    {
+      const auto outcome = static_cast<ProcessingOutcome>(i);
+      std::string labels = std::string("outcome=\"") + processing_outcome_label(outcome) + '"';
+      processing_latency_[i].append_prometheus(
+        result,
+        "rtb_processing_seconds",
+        labels.c_str());
+    }
+
+    for (std::size_t i = 0; i < stage_latency_.size(); ++i)
+    {
+      const auto stage = static_cast<ProcessingStage>(i);
+      std::string labels = std::string("stage=\"") + processing_stage_label(stage) + '"';
+      stage_latency_[i].append_prometheus(
+        result,
+        "rtb_stage_seconds",
+        labels.c_str());
     }
   }
 
@@ -457,11 +506,12 @@ namespace AdServer
     in_progress_member_name##_.fetch_add(1, std::memory_order_relaxed); \
   }
 
-#define ADD_ATOMIC_TIME_COUNTER(method_name, member_name) \
+#define ADD_ATOMIC_TIME_COUNTER(method_name, member_name, stage_enum) \
   void \
   StatHolder::method_name(const Generics::Time& time) noexcept \
   { \
     member_name##_us_.fetch_add(time.microseconds(), std::memory_order_relaxed); \
+    observe_stage(ProcessingStage::stage_enum, time); \
   }
 
 #define COMPLETE_ATOMIC_COUNTER(method_name, member_name) \
@@ -492,31 +542,46 @@ namespace AdServer
     add_rtb_request_user_resolving,
     user_resolving_total,
     user_resolving_in_progress)
-  ADD_ATOMIC_TIME_COUNTER(add_rtb_request_user_resolving_time, user_resolving_total_time)
+  ADD_ATOMIC_TIME_COUNTER(
+    add_rtb_request_user_resolving_time,
+    user_resolving_total_time,
+    UserResolving)
   COMPLETE_ATOMIC_COUNTER(complete_rtb_request_user_resolving, user_resolving_in_progress)
   ADD_ATOMIC_IN_PROGRESS_COUNTER(
     add_rtb_request_trigger_match,
     trigger_match_total,
     trigger_match_in_progress)
-  ADD_ATOMIC_TIME_COUNTER(add_rtb_request_trigger_match_time, trigger_match_total_time)
+  ADD_ATOMIC_TIME_COUNTER(
+    add_rtb_request_trigger_match_time,
+    trigger_match_total_time,
+    TriggerMatch)
   COMPLETE_ATOMIC_COUNTER(complete_rtb_request_trigger_match, trigger_match_in_progress)
   ADD_ATOMIC_IN_PROGRESS_COUNTER(
     add_rtb_request_history_match,
     history_match_total,
     history_match_in_progress)
-  ADD_ATOMIC_TIME_COUNTER(add_rtb_request_history_match_time, history_match_total_time)
+  ADD_ATOMIC_TIME_COUNTER(
+    add_rtb_request_history_match_time,
+    history_match_total_time,
+    HistoryMatch)
   COMPLETE_ATOMIC_COUNTER(complete_rtb_request_history_match, history_match_in_progress)
   ADD_ATOMIC_IN_PROGRESS_COUNTER(
     add_rtb_request_campaign_selection,
     campaign_selection_total,
     campaign_selection_in_progress)
-  ADD_ATOMIC_TIME_COUNTER(add_rtb_request_campaign_selection_time, campaign_selection_total_time)
+  ADD_ATOMIC_TIME_COUNTER(
+    add_rtb_request_campaign_selection_time,
+    campaign_selection_total_time,
+    CampaignSelection)
   COMPLETE_ATOMIC_COUNTER(complete_rtb_request_campaign_selection, campaign_selection_in_progress)
   ADD_ATOMIC_IN_PROGRESS_COUNTER(
     add_rtb_request_history_post_match,
     history_post_match_total,
     history_post_match_in_progress)
-  ADD_ATOMIC_TIME_COUNTER(add_rtb_request_history_post_match_time, history_post_match_total_time)
+  ADD_ATOMIC_TIME_COUNTER(
+    add_rtb_request_history_post_match_time,
+    history_post_match_total_time,
+    HistoryPostMatch)
   COMPLETE_ATOMIC_COUNTER(complete_rtb_request_history_post_match, history_post_match_in_progress)
 
 #undef ADD_COUNTER
@@ -657,6 +722,7 @@ namespace AdServer
       ValuesMetricWriter writer(result);
       values->enumerate_all(writer);
       stats_->append_endpoint_metrics(result);
+      stats_->append_latency_metrics(result);
     }
     return result;
   }

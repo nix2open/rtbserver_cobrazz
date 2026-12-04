@@ -209,7 +209,14 @@ namespace AdServer::Bidding
 
       if (ad_selected)
       {
+        const auto response_started = Generics::Time::get_time_of_day();
         this->write_response(campaign_match_result_ref);
+        if (bid_frontend_->stats().in())
+        {
+          bid_frontend_->stats()->observe_stage(
+            ProcessingStage::Response,
+            Generics::Time::get_time_of_day() - response_started);
+        }
         return false;
       }
     }
@@ -226,7 +233,14 @@ namespace AdServer::Bidding
       {
         print_time_metering_debug_info_();
       }
+      const auto response_started = Generics::Time::get_time_of_day();
       this->write_empty_response(0);
+      if (bid_frontend_->stats().in())
+      {
+        bid_frontend_->stats()->observe_stage(
+          ProcessingStage::Response,
+          Generics::Time::get_time_of_day() - response_started);
+      }
     }
 
     clear();
@@ -338,18 +352,32 @@ namespace AdServer::Bidding
       response_writer_ = FCGI::BaseHttpResponseWriter_var();
       response_sent_ = true;
 
-      if (bid_frontend_->stats().in() &&
-        !timeout_interrupted_.load(std::memory_order_relaxed))
+      if (bid_frontend_->stats().in())
       {
         const auto path = metrics_path();
         const auto source = metrics_source();
-        if (code == 200)
+        const bool timed_out = timeout_interrupted_.load(std::memory_order_relaxed);
+        if (!timed_out)
         {
-          bid_frontend_->stats()->add_endpoint_bid_response(path, source);
-        }
-        else if (code == 204)
-        {
-          bid_frontend_->stats()->add_endpoint_nobid_response(path, source);
+          if (code == 200)
+          {
+            bid_frontend_->stats()->add_endpoint_bid_response(path, source);
+          }
+          else if (code == 204)
+          {
+            bid_frontend_->stats()->add_endpoint_nobid_response(path, source);
+          }
+
+          const auto elapsed =
+            Generics::Time::get_time_of_day() - start_processing_time_;
+          if (code == 200)
+          {
+            bid_frontend_->stats()->observe_processing(ProcessingOutcome::Bid, elapsed);
+          }
+          else if (code == 204)
+          {
+            bid_frontend_->stats()->observe_processing(ProcessingOutcome::Nobid, elapsed);
+          }
         }
       }
     }

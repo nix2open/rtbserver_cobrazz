@@ -509,6 +509,10 @@ message RequestCreativeResult {
   repeated AdSlotResult ad_slots = 1;
   bytes process_time = 2;
   AdRequestDebugInfo debug_info = 3;
+  // Wall time spent in CTR/VTR predict (sum of get_ctr calls).
+  bytes ctr_time = 4;
+  // Wall time of internal auction/selection excluding CTR predict.
+  bytes auction_time = 5;
 }
 
 message CommonMatchRequestInfo {

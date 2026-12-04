@@ -282,10 +282,30 @@ MIGRATIONS = (
     "ALTER TABLE RequestStatsHourly ADD COLUMN IF NOT EXISTS actual_pub_payout "
     "Decimal(38, 8)",
   ),
+  Migration(
+    8,
+    'inventory_events_sample_expand_dims',
+    "ALTER TABLE inventory_events_sample "
+    "ADD COLUMN IF NOT EXISTS make String DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS model String DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS os_version LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS carrier LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS language LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS connection_type LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS api String DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS auction_type LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS private_auction LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS instl LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS rewarded LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS skippable LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS video_placement LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS secure LowCardinality(String) DEFAULT '', "
+    "ADD COLUMN IF NOT EXISTS has_device_id LowCardinality(String) DEFAULT ''",
+  ),
 ) + (
   (
     Migration(
-      8,
+      9,
       'request_stats_hourly_projection_cc_tag',
       REQUEST_STATS_PROJECTION_QUERY,
     ),
@@ -657,7 +677,22 @@ INVENTORY_EVENTS_SAMPLE_CREATE_TABLE_QUERY = (
   "deal_id String DEFAULT '', "
   "bidfloor_cur LowCardinality(String) DEFAULT 'RUB', "
   "bidfloor Float64 DEFAULT 0, "
-  "uid_hash UInt64 DEFAULT 0"
+  "uid_hash UInt64 DEFAULT 0, "
+  "make String DEFAULT '', "
+  "model String DEFAULT '', "
+  "os_version LowCardinality(String) DEFAULT '', "
+  "carrier LowCardinality(String) DEFAULT '', "
+  "language LowCardinality(String) DEFAULT '', "
+  "connection_type LowCardinality(String) DEFAULT '', "
+  "api String DEFAULT '', "
+  "auction_type LowCardinality(String) DEFAULT '', "
+  "private_auction LowCardinality(String) DEFAULT '', "
+  "instl LowCardinality(String) DEFAULT '', "
+  "rewarded LowCardinality(String) DEFAULT '', "
+  "skippable LowCardinality(String) DEFAULT '', "
+  "video_placement LowCardinality(String) DEFAULT '', "
+  "secure LowCardinality(String) DEFAULT '', "
+  "has_device_id LowCardinality(String) DEFAULT ''"
   ") ENGINE = MergeTree "
   "PARTITION BY toYYYYMMDD(event_date) "
   "ORDER BY (event_date, ssp_id, inventory_type, country, domain, request_id) "

@@ -1,5 +1,21 @@
 #pragma once
 
+#include <type_traits>
+
+namespace AdServer::LogProcessing::DbSaverDetail
+{
+  template <typename T>
+  class HasClickhouseCsvBaseName
+  {
+    template <typename U>
+    static auto test(int) -> decltype(U::clickhouse_csv_base_name(), std::true_type());
+    template <typename>
+    static std::false_type test(...);
+
+  public:
+    static constexpr bool value = decltype(test<T>(0))::value;
+  };
+}
 
 #define DECLARE_NESTED_LOG_DB_SAVER_EXT_2(LOG_TYPE, CUSTOM_TYPE, OUT_TYPE) \
 class LOG_TYPE##DbSaver: \
@@ -175,13 +191,13 @@ private: \
   ); \
   \
   void \
-  csv_save_i_(CollectorT &collector) \
+  write_csv_file_(CollectorT &collector, const char* base_name) \
   { \
     typedef Traits CsvTraits; \
     StringPair filenames; \
     try \
     { \
-      LogFileNameInfo name_info(CsvTraits::csv_base_name()); \
+      LogFileNameInfo name_info(base_name); \
       name_info.format = LogFileNameInfo::LFNF_CSV; \
       filenames = make_log_file_name_pair(name_info, path_); \
       std::ofstream ofs(filenames.second.c_str()); \
@@ -244,6 +260,17 @@ private: \
     { \
       unlink(filenames.second.c_str()); \
       throw; \
+    } \
+  } \
+  \
+  void \
+  csv_save_i_(CollectorT &collector) \
+  { \
+    typedef Traits CsvTraits; \
+    write_csv_file_(collector, CsvTraits::csv_base_name()); \
+    if constexpr (DbSaverDetail::HasClickhouseCsvBaseName<CsvTraits>::value) \
+    { \
+      write_csv_file_(collector, CsvTraits::clickhouse_csv_base_name()); \
     } \
   } \
   \
@@ -319,13 +346,13 @@ private: \
   ); \
   \
   void \
-  csv_save_i_(CollectorT &collector) \
+  write_csv_file_(CollectorT &collector, const char* base_name) \
   { \
     typedef LOG_CSV_TRAITS CsvTraits; \
     StringPair filenames; \
     try \
     { \
-      LogFileNameInfo name_info(CsvTraits::csv_base_name()); \
+      LogFileNameInfo name_info(base_name); \
       name_info.format = LogFileNameInfo::LFNF_CSV; \
       filenames = make_log_file_name_pair(name_info, path_); \
       std::ofstream ofs(filenames.second.c_str()); \
@@ -388,6 +415,17 @@ private: \
     { \
       unlink(filenames.second.c_str()); \
       throw; \
+    } \
+  } \
+  \
+  void \
+  csv_save_i_(CollectorT &collector) \
+  { \
+    typedef LOG_CSV_TRAITS CsvTraits; \
+    write_csv_file_(collector, CsvTraits::csv_base_name()); \
+    if constexpr (DbSaverDetail::HasClickhouseCsvBaseName<CsvTraits>::value) \
+    { \
+      write_csv_file_(collector, CsvTraits::clickhouse_csv_base_name()); \
     } \
   } \
   \

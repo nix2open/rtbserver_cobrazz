@@ -63,7 +63,9 @@
     "<xsl:value-of
       select="concat($workspace-root, '/log/Predictor/ResearchLogs/SiteReferrerStats')"/>",
     "<xsl:value-of
-      select="concat($workspace-root, '/log/Predictor/ResearchLogs/ChannelTriggerStats')"/>"
+      select="concat($workspace-root, '/log/Predictor/ResearchLogs/ChannelTriggerStats')"/>",
+    "<xsl:value-of
+      select="concat($workspace-root, '/log/Predictor/ResearchLogs/LogGeneralizerStats')"/>"
   ],
   "error_root": "<xsl:value-of select="concat($workspace-root, '/log/ClickhouseUploader/Error')"/>",
   "batch": <xsl:value-of select="$batch"/>

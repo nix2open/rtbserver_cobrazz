@@ -3,5 +3,21 @@
   "default_percent": 0,
   "max_uplift": 0.15,
   "max_shade": 0.30,
+  "min_wr_ratio": 0.85,
+  "shade_step": 0.05,
+  "schedule": {
+    "enabled": false,
+    "timezone": "Europe/Moscow",
+    "peak_start_hour": 0,
+    "peak_end_hour": 9,
+    "peak_max_shade": 0.70,
+    "peak_min_wr_ratio": 0.55,
+    "offpeak_max_shade": 0.50,
+    "offpeak_min_wr_ratio": 0.75,
+    "budget_catchup_fill_below": 0.50,
+    "catchup_max_shade": 0.20,
+    "catchup_min_wr_ratio": 0.90,
+    "catchup_ramp_hours": 6
+  },
   "sources": {}
 }

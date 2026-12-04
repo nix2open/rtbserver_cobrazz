@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <ctime>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -245,6 +247,13 @@ namespace AdServer::Bidding::BidPrice
               config.shade_step = value;
             }
           }
+          else if (key == "schedule")
+          {
+            if (!parse_schedule_(config.schedule))
+            {
+              config.schedule = ScheduleConfig{};
+            }
+          }
           else if (!skip_value_())
           {
             return false;
@@ -268,6 +277,7 @@ namespace AdServer::Bidding::BidPrice
     private:
       std::string text_;
       std::size_t i_ = 0;
+      std::string num_tmp_;
 
       char peek_() const noexcept { return i_ < text_.size() ? text_[i_] : '\0'; }
       char get_() noexcept { return i_ < text_.size() ? text_[i_++] : '\0'; }
@@ -425,6 +435,149 @@ namespace AdServer::Bidding::BidPrice
         {
           get_();
         }
+        return true;
+      }
+
+      bool
+      parse_bool_token_(bool& out)
+      {
+        skip_ws_();
+        if (text_.compare(i_, 4, "true") == 0)
+        {
+          i_ += 4;
+          out = true;
+          return true;
+        }
+        if (text_.compare(i_, 5, "false") == 0)
+        {
+          i_ += 5;
+          out = false;
+          return true;
+        }
+        return false;
+      }
+
+      bool
+      parse_schedule_(ScheduleConfig& schedule)
+      {
+        skip_ws_();
+        if (!consume_('{'))
+        {
+          return false;
+        }
+        ScheduleConfig parsed;
+        parsed.enabled = true; // presence implies intent; "enabled":false turns off
+        while (true)
+        {
+          skip_ws_();
+          if (peek_() == '}')
+          {
+            get_();
+            break;
+          }
+          std::string key;
+          if (!parse_string_(key) || !consume_(':'))
+          {
+            return false;
+          }
+          skip_ws_();
+          bool ok = true;
+          if (key == "enabled")
+          {
+            ok = parse_bool_token_(parsed.enabled);
+          }
+          else if (key == "timezone")
+          {
+            ok = parse_string_(parsed.timezone);
+          }
+          else if (key == "peak_start_hour")
+          {
+            std::string num;
+            ok = parse_number_token_(num) && parse_int_0_100_(num, parsed.peak_start_hour) &&
+              parsed.peak_start_hour <= 23;
+          }
+          else if (key == "peak_end_hour")
+          {
+            std::string num;
+            ok = parse_number_token_(num) && parse_int_0_100_(num, parsed.peak_end_hour) &&
+              parsed.peak_end_hour <= 24;
+          }
+          else if (key == "peak_max_shade")
+          {
+            ok = parse_number_token_(num_tmp_) && parse_double_(num_tmp_, parsed.peak_max_shade);
+          }
+          else if (key == "peak_min_wr_ratio")
+          {
+            ok = parse_number_token_(num_tmp_) && parse_double_(num_tmp_, parsed.peak_min_wr_ratio);
+          }
+          else if (key == "offpeak_max_shade")
+          {
+            ok = parse_number_token_(num_tmp_) && parse_double_(num_tmp_, parsed.offpeak_max_shade);
+          }
+          else if (key == "offpeak_min_wr_ratio")
+          {
+            ok = parse_number_token_(num_tmp_) &&
+              parse_double_(num_tmp_, parsed.offpeak_min_wr_ratio);
+          }
+          else if (key == "budget_catchup_fill_below")
+          {
+            ok = parse_number_token_(num_tmp_) &&
+              parse_double_(num_tmp_, parsed.budget_catchup_fill_below);
+          }
+          else if (key == "catchup_max_shade")
+          {
+            ok = parse_number_token_(num_tmp_) &&
+              parse_double_(num_tmp_, parsed.catchup_max_shade);
+          }
+          else if (key == "catchup_min_wr_ratio")
+          {
+            ok = parse_number_token_(num_tmp_) &&
+              parse_double_(num_tmp_, parsed.catchup_min_wr_ratio);
+          }
+          else if (key == "catchup_ramp_hours")
+          {
+            ok = parse_number_token_(num_tmp_) &&
+              parse_double_(num_tmp_, parsed.catchup_ramp_hours);
+          }
+          else if (!skip_value_())
+          {
+            return false;
+          }
+          if (!ok)
+          {
+            return false;
+          }
+          skip_ws_();
+          if (peek_() == ',')
+          {
+            get_();
+            continue;
+          }
+          if (peek_() == '}')
+          {
+            get_();
+            break;
+          }
+          return false;
+        }
+        if (parsed.timezone != "Europe/Moscow" ||
+          parsed.peak_start_hour < 0 || parsed.peak_end_hour < 0 ||
+          parsed.peak_start_hour > 23 || parsed.peak_end_hour > 24 ||
+          parsed.peak_start_hour >= parsed.peak_end_hour ||
+          parsed.peak_max_shade < 0.0 || parsed.peak_max_shade > 1.0 ||
+          parsed.offpeak_max_shade < 0.0 || parsed.offpeak_max_shade > 1.0 ||
+          parsed.catchup_max_shade < 0.0 || parsed.catchup_max_shade > 1.0 ||
+          parsed.peak_min_wr_ratio < 0.0 || parsed.peak_min_wr_ratio > 1.0 ||
+          parsed.offpeak_min_wr_ratio < 0.0 || parsed.offpeak_min_wr_ratio > 1.0 ||
+          parsed.catchup_min_wr_ratio < 0.0 || parsed.catchup_min_wr_ratio > 1.0 ||
+          parsed.budget_catchup_fill_below < 0.0 ||
+          parsed.budget_catchup_fill_below > 1.0 ||
+          parsed.catchup_ramp_hours <= 0.0)
+        {
+          schedule = ScheduleConfig{};
+          return true;
+        }
+        schedule = parsed;
         return true;
       }
 
@@ -660,6 +813,81 @@ namespace AdServer::Bidding::BidPrice
     return settings;
   }
 
+  int
+  moscow_hour_now() noexcept
+  {
+    using clock = std::chrono::system_clock;
+    const std::time_t utc = clock::to_time_t(clock::now());
+    const std::time_t msk = utc + 3 * 3600;
+    std::tm tm{};
+#if defined(_WIN32)
+    gmtime_s(&tm, &msk);
+#else
+    gmtime_r(&msk, &tm);
+#endif
+    return tm.tm_hour;
+  }
+
+  EffectiveKnobs
+  resolve_effective_knobs(
+    const Config& config,
+    int local_hour,
+    std::optional<double> daily_fill_ratio) noexcept
+  {
+    EffectiveKnobs knobs;
+    knobs.max_shade = config.max_shade;
+    knobs.min_wr_ratio = config.min_wr_ratio;
+    const ScheduleConfig& sch = config.schedule;
+    if (!sch.enabled)
+    {
+      return knobs;
+    }
+    const int hour = (local_hour < 0) ? 0 : (local_hour > 23 ? 23 : local_hour);
+    if (hour >= sch.peak_start_hour && hour < sch.peak_end_hour)
+    {
+      knobs.max_shade = sch.peak_max_shade;
+      knobs.min_wr_ratio = sch.peak_min_wr_ratio;
+      return knobs;
+    }
+    knobs.max_shade = sch.offpeak_max_shade;
+    knobs.min_wr_ratio = sch.offpeak_min_wr_ratio;
+    if (!daily_fill_ratio.has_value())
+    {
+      return knobs;
+    }
+    const double fill = *daily_fill_ratio;
+    if (!(fill >= 0.0) || fill >= sch.budget_catchup_fill_below)
+    {
+      return knobs;
+    }
+    const double ramp = (sch.catchup_ramp_hours > 0.0) ? sch.catchup_ramp_hours : 1.0;
+    double progress = (static_cast<double>(hour - sch.peak_end_hour)) / ramp;
+    if (progress < 0.0)
+    {
+      progress = 0.0;
+    }
+    if (progress > 1.0)
+    {
+      progress = 1.0;
+    }
+    double under =
+      (sch.budget_catchup_fill_below - fill) / sch.budget_catchup_fill_below;
+    if (under < 0.0)
+    {
+      under = 0.0;
+    }
+    if (under > 1.0)
+    {
+      under = 1.0;
+    }
+    const double t = progress * under;
+    knobs.max_shade =
+      sch.offpeak_max_shade + (sch.catchup_max_shade - sch.offpeak_max_shade) * t;
+    knobs.min_wr_ratio = sch.offpeak_min_wr_ratio +
+      (sch.catchup_min_wr_ratio - sch.offpeak_min_wr_ratio) * t;
+    return knobs;
+  }
+
   Decision
   evaluate(const Config& config, const Input& input, bool disabled) noexcept
   {
@@ -732,8 +960,13 @@ namespace AdServer::Bidding::BidPrice
       return d;
     }
 
+    const int hour = input.local_hour.has_value() ?
+      *input.local_hour : moscow_hour_now();
+    const EffectiveKnobs knobs =
+      resolve_effective_knobs(config, hour, input.daily_fill_ratio);
+
     const double original = input.original_price;
-    const double shade_floor = original * (1.0 - config.max_shade);
+    const double shade_floor = original * (1.0 - knobs.max_shade);
     const double uplift_cap = original * (1.0 + config.max_uplift);
     double candidate = model;
 
@@ -1173,16 +1406,25 @@ namespace AdServer::Bidding::BidPrice
     }
 
     Input in = input;
+    Config cfg = *snap;
+    if (!in.local_hour.has_value())
+    {
+      in.local_hour = moscow_hour_now();
+    }
+    const EffectiveKnobs knobs =
+      resolve_effective_knobs(cfg, *in.local_hour, in.daily_fill_ratio);
+    cfg.max_shade = knobs.max_shade;
+    cfg.min_wr_ratio = knobs.min_wr_ratio;
     if (!in.model_price.has_value() && model_snap && model_snap->loaded())
     {
-      const SourceSettings settings = resolve_source(*snap, in.source_id);
+      const SourceSettings settings = resolve_source(cfg, in.source_id);
       if (settings.mode != Mode::Off && settings.percent > 0)
       {
         in.model_price = model_snap->recommend(
-          *snap, settings.mode, in.source_id, in.original_price, in.bidfloor);
+          cfg, settings.mode, in.source_id, in.original_price, in.bidfloor);
       }
     }
-    return BidPrice::evaluate(*snap, in, false);
+    return BidPrice::evaluate(cfg, in, false);
   }
 
   void

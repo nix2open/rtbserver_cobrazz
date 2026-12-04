@@ -59,11 +59,15 @@ namespace AdServer::CampaignSvcs
       BidResult(
         bool available_val,
         const RevenueDecimal& goal_ctr_val,
-        BidUnavailableReason unavailable_reason_val = BidUnavailableReason::UNSPECIFIED) noexcept;
+        BidUnavailableReason unavailable_reason_val = BidUnavailableReason::UNSPECIFIED,
+        bool has_daily_fill_ratio_val = false,
+        double daily_fill_ratio_val = 0.0) noexcept;
 
       bool available;
       RevenueDecimal goal_ctr;
       BidUnavailableReason unavailable_reason;
+      bool has_daily_fill_ratio;
+      double daily_fill_ratio;
     };
 
     // check_available_bid
@@ -254,6 +258,18 @@ namespace AdServer::CampaignSvcs
       const DeliveryLimitsType& delivery_limits,
       const Generics::Time& now,
       bool enable_spend_pacing = false)
+      noexcept;
+
+    // today_amount / daily_budget when daily budget is defined; else false.
+    template<typename AmountMapType, typename DeliveryLimitsType>
+    static bool
+    eval_daily_fill_ratio_(
+      double& fill_out,
+      const AmountMapType& amounts,
+      StateSyncPolicy::Mutex& amounts_lock,
+      unsigned long object_id,
+      const DeliveryLimitsType& delivery_limits,
+      const Generics::Time& now)
       noexcept;
 
     template<
@@ -552,10 +568,14 @@ namespace AdServer::CampaignSvcs
   BillingProcessor::BidResult::BidResult(
     bool available_val,
     const RevenueDecimal& goal_ctr_val,
-    BidUnavailableReason unavailable_reason_val)
+    BidUnavailableReason unavailable_reason_val,
+    bool has_daily_fill_ratio_val,
+    double daily_fill_ratio_val)
     noexcept
     : available(available_val),
       goal_ctr(goal_ctr_val),
-      unavailable_reason(unavailable_reason_val)
+      unavailable_reason(unavailable_reason_val),
+      has_daily_fill_ratio(has_daily_fill_ratio_val),
+      daily_fill_ratio(daily_fill_ratio_val)
   {}
 }

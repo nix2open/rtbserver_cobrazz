@@ -12,7 +12,7 @@
 namespace AdServer::Bidding::BidPrice
 {
   // Bump when decision / feature contract changes (logged on bid + win).
-  constexpr unsigned long ENGINE_VERSION = 1;
+  constexpr unsigned long ENGINE_VERSION = 2;
 
   enum class Mode
   {
@@ -28,6 +28,31 @@ namespace AdServer::Bidding::BidPrice
     int percent = 0;
   };
 
+  // Hour + budget-aware shade pressure (bid_price.json "schedule").
+  // Absent / enabled=false → root max_shade / min_wr_ratio only.
+  struct ScheduleConfig
+  {
+    bool enabled = false;
+    // Only "Europe/Moscow" (fixed UTC+3) is supported; other TZ disables schedule.
+    std::string timezone = "Europe/Moscow";
+    int peak_start_hour = 0; // inclusive [0,23]
+    int peak_end_hour = 9; // exclusive
+    double peak_max_shade = 0.70;
+    double peak_min_wr_ratio = 0.55;
+    double offpeak_max_shade = 0.50;
+    double offpeak_min_wr_ratio = 0.75;
+    double budget_catchup_fill_below = 0.50;
+    double catchup_max_shade = 0.20;
+    double catchup_min_wr_ratio = 0.90;
+    double catchup_ramp_hours = 6.0;
+  };
+
+  struct EffectiveKnobs
+  {
+    double max_shade = 0.30;
+    double min_wr_ratio = 0.85;
+  };
+
   struct Config
   {
     Mode default_mode = Mode::Off;
@@ -38,6 +63,7 @@ namespace AdServer::Bidding::BidPrice
     double min_wr_ratio = 0.85;
     // Grid step for u in recommend (relative to original). Must be > 0.
     double shade_step = 0.05;
+    ScheduleConfig schedule;
     std::unordered_map<std::string, SourceSettings> sources;
   };
 
@@ -53,6 +79,10 @@ namespace AdServer::Bidding::BidPrice
     double original_price = 0;
     // If set, skips Model::recommend (tests / precomputed).
     std::optional<double> model_price;
+    // CCG daily spend / daily_budget from Billing (nullopt = unknown).
+    std::optional<double> daily_fill_ratio;
+    // Local hour 0..23 in schedule TZ; nullopt → wall clock (MSK).
+    std::optional<int> local_hour;
   };
 
   struct Decision
@@ -127,6 +157,17 @@ namespace AdServer::Bidding::BidPrice
 
   SourceSettings
   resolve_source(const Config& config, std::string_view source_id) noexcept;
+
+  // Current hour in Europe/Moscow (UTC+3, no DST).
+  int
+  moscow_hour_now() noexcept;
+
+  // Resolve max_shade / min_wr_ratio from schedule + fill (see BID_PRICE_SPEC §5).
+  EffectiveKnobs
+  resolve_effective_knobs(
+    const Config& config,
+    int local_hour,
+    std::optional<double> daily_fill_ratio) noexcept;
 
   // Pure decision for unit tests. Does not touch files.
   // change_price only in margin/optimal when model_price is present.

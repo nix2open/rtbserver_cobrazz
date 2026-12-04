@@ -291,7 +291,7 @@
 
         <h2 style="color:var(--text); margin-top:16px">Recommend / model knobs</h2>
         <p class="hint">
-          Глобальные. Эффективный shade ≈ min(max_shade, глубина пока predicted WR ≥ min_wr_ratio × baseline).
+          Fallback, если schedule выключен. Эффективный shade ≈ min(max_shade, глубина пока predicted WR ≥ min_wr_ratio × baseline).
         </p>
         <div class="row">
           <label>Макс. занижение (max_shade)
@@ -306,6 +306,52 @@
           </label>
           <label>Макс. завышение (max_uplift)
             <input id="maxUplift" type="number" min="0" max="1" step="0.01" value="0.15"/>
+          </label>
+        </div>
+
+        <h2 style="color:var(--text); margin-top:16px">Расписание давления (MSK)</h2>
+        <p class="hint">
+          00–09 — жёсткий shade (peak). После peak: если daily_fill_ratio CCG &lt; порога —
+          плавно ослаблять к catchup (добор бюджета). TZ только Europe/Moscow.
+        </p>
+        <div class="row">
+          <label>Включить schedule
+            <select id="schEnabled">
+              <option value="0">нет</option>
+              <option value="1">да</option>
+            </select>
+          </label>
+          <label>Peak с часа
+            <input id="schPeakStart" type="number" min="0" max="23" step="1" value="0"/>
+          </label>
+          <label>Peak до часа (искл.)
+            <input id="schPeakEnd" type="number" min="0" max="24" step="1" value="9"/>
+          </label>
+          <label>Catchup если fill &lt;
+            <input id="schFillBelow" type="number" min="0" max="1" step="0.01" value="0.50"/>
+          </label>
+          <label>Catchup ramp, ч
+            <input id="schRamp" type="number" min="0.1" max="24" step="0.5" value="6"/>
+          </label>
+        </div>
+        <div class="row">
+          <label>Peak max_shade
+            <input id="schPeakShade" type="number" min="0" max="1" step="0.01" value="0.70"/>
+          </label>
+          <label>Peak min_wr_ratio
+            <input id="schPeakWr" type="number" min="0" max="1" step="0.01" value="0.55"/>
+          </label>
+          <label>Offpeak max_shade
+            <input id="schOffShade" type="number" min="0" max="1" step="0.01" value="0.50"/>
+          </label>
+          <label>Offpeak min_wr_ratio
+            <input id="schOffWr" type="number" min="0" max="1" step="0.01" value="0.75"/>
+          </label>
+          <label>Catchup max_shade
+            <input id="schCatchShade" type="number" min="0" max="1" step="0.01" value="0.20"/>
+          </label>
+          <label>Catchup min_wr_ratio
+            <input id="schCatchWr" type="number" min="0" max="1" step="0.01" value="0.90"/>
           </label>
         </div>
 
@@ -654,7 +700,7 @@
           percent: Number(r.percent) || 0,
         };
       }
-      return {
+      const out = {
         default_mode: $('defaultMode').value,
         default_percent: Number($('defaultPercent').value) || 0,
         max_shade: Number($('maxShade').value),
@@ -663,6 +709,23 @@
         max_uplift: Number($('maxUplift').value),
         sources,
       };
+      if ($('schEnabled').value === '1') {
+        out.schedule = {
+          enabled: true,
+          timezone: 'Europe/Moscow',
+          peak_start_hour: Number($('schPeakStart').value) || 0,
+          peak_end_hour: Number($('schPeakEnd').value) || 9,
+          peak_max_shade: Number($('schPeakShade').value),
+          peak_min_wr_ratio: Number($('schPeakWr').value),
+          offpeak_max_shade: Number($('schOffShade').value),
+          offpeak_min_wr_ratio: Number($('schOffWr').value),
+          budget_catchup_fill_below: Number($('schFillBelow').value),
+          catchup_max_shade: Number($('schCatchShade').value),
+          catchup_min_wr_ratio: Number($('schCatchWr').value),
+          catchup_ramp_hours: Number($('schRamp').value) || 6,
+        };
+      }
+      return out;
     }
 
     function fillConfigForm(cfg) {
@@ -672,6 +735,18 @@
       $('minWrRatio').value = cfg.min_wr_ratio ?? 0.85;
       $('shadeStep').value = cfg.shade_step ?? 0.05;
       $('maxUplift').value = cfg.max_uplift ?? 0.15;
+      const sch = cfg.schedule || {};
+      $('schEnabled').value = sch.enabled ? '1' : '0';
+      $('schPeakStart').value = sch.peak_start_hour ?? 0;
+      $('schPeakEnd').value = sch.peak_end_hour ?? 9;
+      $('schFillBelow').value = sch.budget_catchup_fill_below ?? 0.50;
+      $('schRamp').value = sch.catchup_ramp_hours ?? 6;
+      $('schPeakShade').value = sch.peak_max_shade ?? 0.70;
+      $('schPeakWr').value = sch.peak_min_wr_ratio ?? 0.55;
+      $('schOffShade').value = sch.offpeak_max_shade ?? 0.50;
+      $('schOffWr').value = sch.offpeak_min_wr_ratio ?? 0.75;
+      $('schCatchShade').value = sch.catchup_max_shade ?? 0.20;
+      $('schCatchWr').value = sch.catchup_min_wr_ratio ?? 0.90;
       const src = cfg.sources || {};
       sourceRows = Object.keys(src).sort().map(id => ({
         id,

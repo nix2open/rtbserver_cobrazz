@@ -33,8 +33,11 @@ curl -sS http://127.0.0.1:3091/api/health
 Вкладка **Управление**:
 
 - kill-switch → `touch`/`rm` `/opt/foros/server/var/run/bid_price.disable` на FE
-- редактор `bid_price.json` (default_mode/percent + recommend knobs:
-  `max_shade` / `min_wr_ratio` / `shade_step` / `max_uplift`, per-source mode+percent)
+- редактор `bid_price.json`:
+  - **Настройки по умолчанию** (`default_mode` / `default_percent`) — на все src без overrides
+  - recommend knobs: `max_shade` / `min_wr_ratio` / `shade_step` / `max_uplift`
+  - **расписание давления** (`schedule`): peak 00–09 MSK, catchup по `daily_fill_ratio`
+  - таблица **исключений** (`sources`) + покрытие из ClickHouse (`/api/control/known_sources`)
 - OpenAPI: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, catalog `/api/control/knobs`
 - область: **canary** (`adfe103`) или **все FE**
 - локальное зеркало: `/opt/bid-price-ui/state/`

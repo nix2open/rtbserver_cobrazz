@@ -53,6 +53,8 @@ namespace AdServer::CampaignSvcs
       bool deactivate_ccg;
       bool available;
       RevenueDecimal goal_ctr;
+      bool has_daily_fill_ratio = false;
+      double daily_fill_ratio = 0.0;
     };
 
     struct Stats

@@ -775,6 +775,11 @@ namespace AdServer::Bidding
                 bp_in.bidfloor =
                   ::strtod(slot_it->min_cpm_price.str().c_str(), nullptr);
                 bp_in.original_price = original_price;
+                if (ad_slot_result.selected_creatives[0].has_daily_fill_ratio)
+                {
+                  bp_in.daily_fill_ratio =
+                    ad_slot_result.selected_creatives[0].daily_fill_ratio;
+                }
 
                 const BidPrice::Decision decision = bid_price->evaluate(bp_in);
                 if (decision.change_price)

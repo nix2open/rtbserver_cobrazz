@@ -68,6 +68,8 @@ message BidResultResponse {
   bool available = 1;
   bytes goal_ctr = 2;
   BidUnavailableReason unavailable_reason = 3;
+  // CCG (else campaign) today_amount / daily_budget. Absent when no daily budget.
+  optional double daily_fill_ratio = 4;
 }
 
 message ReserveBidResponse {

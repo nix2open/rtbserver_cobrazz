@@ -84,6 +84,8 @@ namespace AdServer::CampaignSvcs
       RevenueDecimal goal_ctr = RevenueDecimal::ZERO;
       BillingProcessor::BidUnavailableReason unavailable_reason =
         BillingProcessor::BidUnavailableReason::UNSPECIFIED;
+      bool has_daily_fill_ratio = false;
+      double daily_fill_ratio = 0.0;
     };
 
     BillingServerCore(

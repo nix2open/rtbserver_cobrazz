@@ -155,6 +155,8 @@ namespace AdServer::LogProcessing
     FixedNumberList model_ctrs;
 
     FixedNumber win_price;
+    // SSP-facing bid CPM: pub_bid_cost * (1 + pub_cost_coef), currency-normalized.
+    FixedNumber actual_pub_payout;
     std::string page_keywords;
     std::shared_ptr<const std::vector<std::string>> expected_post_actions =
       empty_expected_post_actions();
@@ -174,8 +176,8 @@ namespace AdServer::LogProcessing
         "URL,Publisher,Tag,ETag,Campaign,Group,CCID,GeoCh,"
         "UserCh,#ImpCh,#BidPrice,#BidFloor,"
         "#AlgorithmID,SizeID,Colo,#PredictedCTR,"
-        "Campaign_Freq,#CRAlgorithmID,#PredictedCR,#WinPrice,#Viewability,"
-        "#PageKeywords,#ExpectedPostActions,#AdditionalInfo";
+        "Campaign_Freq,#CRAlgorithmID,#PredictedCR,#WinPrice,#ActualPubPayout,"
+        "#Viewability,#PageKeywords,#ExpectedPostActions,#AdditionalInfo";
     }
 
     static std::ostream&
@@ -209,6 +211,7 @@ namespace AdServer::LogProcessing
       os << data.predicted_conv_rate << ',';
       os << data.tag_visibility << ',';
       os << data.win_price << ',';
+      os << data.actual_pub_payout << ',';
       os << data.tag_predicted_viewability << ',';
       write_string_as_csv(os, data.page_keywords) << ',';
       std::ostringstream expected_post_actions;

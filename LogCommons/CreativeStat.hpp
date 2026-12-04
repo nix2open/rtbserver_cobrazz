@@ -349,6 +349,96 @@ namespace AdServer::LogProcessing
     size_t hash_;
   };
 
+  class CreativeStatInnerData_V_3_5
+  {
+  public:
+    typedef AdServer::LogProcessing::FixedNumber FixedNum;
+
+    CreativeStatInnerData_V_3_5();
+
+    CreativeStatInnerData_V_3_5(
+      long unverified_imps,
+      long imps,
+      long clicks,
+      long actions,
+      const FixedNum& adv_amount,
+      const FixedNum& pub_amount,
+      const FixedNum& isp_amount,
+      const FixedNum& adv_comm_amount,
+      const FixedNum& pub_comm_amount,
+      const FixedNum& adv_payable_comm_amount,
+      const FixedNum& pub_advcurrency_amount,
+      const FixedNum& isp_advcurrency_amount);
+
+    bool
+    operator==(const CreativeStatInnerData_V_3_5& rhs) const;
+
+    CreativeStatInnerData_V_3_5&
+    operator+=(const CreativeStatInnerData_V_3_5& rhs);
+
+    long
+    unverified_imps() const;
+
+    long
+    imps() const;
+
+    long
+    clicks() const;
+
+    long
+    actions() const;
+
+    const FixedNum&
+    adv_amount() const;
+
+    const FixedNum&
+    pub_amount() const;
+
+    const FixedNum&
+    isp_amount() const;
+
+    const FixedNum&
+    adv_comm_amount() const;
+
+    const FixedNum&
+    pub_comm_amount() const;
+
+    const FixedNum&
+    adv_payable_comm_amount() const;
+
+    const FixedNum&
+    pub_advcurrency_amount() const;
+
+    const FixedNum&
+    isp_advcurrency_amount() const;
+
+    friend FixedBufStream<TabCategory>&
+    operator>>(FixedBufStream<TabCategory>& is, CreativeStatInnerData_V_3_5& data)
+      /*throw(eh::Exception)*/;
+
+    friend BufferWriter&
+    operator<<(BufferWriter& out, const CreativeStatInnerData_V_3_5& data)
+      /*throw(eh::Exception)*/;
+
+    template <class Archive>
+    void
+    serialize(Archive& archive);
+
+  private:
+    long unverified_imps_;
+    long imps_;
+    long clicks_;
+    long actions_;
+    FixedNum adv_amount_;
+    FixedNum pub_amount_;
+    FixedNum isp_amount_;
+    FixedNum adv_comm_amount_;
+    FixedNum pub_comm_amount_;
+    FixedNum adv_payable_comm_amount_;
+    FixedNum pub_advcurrency_amount_;
+    FixedNum isp_advcurrency_amount_;
+  };
+
   class CreativeStatInnerData
   {
   public:
@@ -368,7 +458,10 @@ namespace AdServer::LogProcessing
       const FixedNum& pub_comm_amount,
       const FixedNum& adv_payable_comm_amount,
       const FixedNum& pub_advcurrency_amount,
-      const FixedNum& isp_advcurrency_amount);
+      const FixedNum& isp_advcurrency_amount,
+      const FixedNum& actual_pub_payout = FixedNum::ZERO);
+
+    CreativeStatInnerData(const CreativeStatInnerData_V_3_5& data);
 
     bool
     operator==(const CreativeStatInnerData& rhs) const;
@@ -412,6 +505,9 @@ namespace AdServer::LogProcessing
     const FixedNum&
     isp_advcurrency_amount() const;
 
+    const FixedNum&
+    actual_pub_payout() const;
+
     friend FixedBufStream<TabCategory>&
     operator>>(FixedBufStream<TabCategory>& is, CreativeStatInnerData& data)
       /*throw(eh::Exception)*/;
@@ -437,6 +533,7 @@ namespace AdServer::LogProcessing
     FixedNum adv_payable_comm_amount_;
     FixedNum pub_advcurrency_amount_;
     FixedNum isp_advcurrency_amount_;
+    FixedNum actual_pub_payout_;
   };
 
   class CreativeStatKey
@@ -476,7 +573,7 @@ namespace AdServer::LogProcessing
     size_t hash_;
   };
 
-  typedef CreativeStatInnerData CreativeStatInnerData_V_3_3;
+  typedef CreativeStatInnerData_V_3_5 CreativeStatInnerData_V_3_3;
 
   typedef StatCollector<
     CreativeStatInnerKey_V_3_3,
@@ -489,6 +586,17 @@ namespace AdServer::LogProcessing
 
   typedef StatCollector<CreativeStatKey_V_3_3, CreativeStatData_V_3_3>
     CreativeStatCollector_V_3_3;
+
+  typedef StatCollector<
+    CreativeStatInnerKey,
+    CreativeStatInnerData_V_3_5,
+    false,
+    true> CreativeStatInnerCollector_V_3_5;
+
+  typedef CreativeStatInnerCollector_V_3_5 CreativeStatData_V_3_5;
+
+  typedef StatCollector<CreativeStatKey, CreativeStatData_V_3_5>
+    CreativeStatCollector_V_3_5;
 
   typedef StatCollector<CreativeStatInnerKey, CreativeStatInnerData, false, true>
     CreativeStatInnerCollector;

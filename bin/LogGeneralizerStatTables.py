@@ -20,6 +20,7 @@ METRICS = {
   'visibility', 'viewability', 'network_unique_users', 'profiling_unique_users',
   'unique_hids', 'imps_verified', 'page_loads', 'utilized_page_loads',
   'hits_empty_page', 'count', 'pub_comm_amount_adv', 'adv_payable_comm_amount',
+  'actual_pub_payout',
 }
 
 DATETIME_COLS = {
@@ -46,6 +47,7 @@ DECIMAL_COLS = {
   'delivery_threshold', 'cmp_amount', 'adv_amount_cmp', 'cmp_amount_global',
   'pub_amount', 'isp_amount', 'pub_comm_amount', 'adv_invoice_comm_amount',
   'isp_amount_adv', 'pub_comm_amount_adv', 'adv_payable_comm_amount',
+  'actual_pub_payout',
 }
 
 RAW = [
@@ -67,7 +69,7 @@ RAW = [
 ("ChannelPerformanceCH", "ChannelPerformance", "sdate,colo_id,channel_id,ccg_id,tag_size,requests,imps,clicks,actions,revenue", "summing", "sdate"),
 ("ChannelInventoryByCpmCH", "ChannelInventoryByCpm", "sdate,creative_size,country_code,channel_id,ecpm,colo_id,user_count,impops", "summing", "sdate"),
 ("CmpStatsCH", "CmpStats", "sdate,colo_id,cc_id,channel_rate_id,channel_id,currency_exchange_id,country_code,walled_garden,fraud_correction,tag_id,size_id,delivery_threshold,imps,clicks,cmp_amount,adv_amount_cmp,cmp_amount_global", "summing", "sdate"),
-("RequestStatsHourlyCH", "RequestStatsHourly", "sdate,colo_id,cc_id,tag_id,size_id,colo_rate_id,ccg_rate_id,site_rate_id,currency_exchange_id,country_code,walled_garden,fraud_correction,num_shown,position,test,user_status,delivery_threshold,ctr_reset_id,hid_profile,geo_channel_id,device_channel_id,imp,imp_unverified,clicks,actions,adv_amount,pub_amount,isp_amount,adv_comm_amount,pub_comm_amount,adv_invoice_comm_amount,pub_amount_adv,isp_amount_adv", "summing", "sdate"),
+("RequestStatsHourlyCH", "RequestStatsHourly", "sdate,colo_id,cc_id,tag_id,size_id,colo_rate_id,ccg_rate_id,site_rate_id,currency_exchange_id,country_code,walled_garden,fraud_correction,num_shown,position,test,user_status,delivery_threshold,ctr_reset_id,hid_profile,geo_channel_id,device_channel_id,imp,imp_unverified,clicks,actions,adv_amount,pub_amount,isp_amount,adv_comm_amount,pub_comm_amount,adv_invoice_comm_amount,pub_amount_adv,isp_amount_adv,actual_pub_payout", "summing", "sdate"),
 ("PostClickStatsHourlyCH", "PostClickStatsHourly", "sdate,adv_sdate,colo_id,pub_account_id,tag_id,size_id,country_code,adv_account_id,campaign_id,ccg_id,cc_id,ccg_rate_id,colo_rate_id,site_rate_id,currency_exchange_id,delivery_threshold,num_shown,position,test,fraud,walled_garden,user_status,geo_channel_id,device_channel_id,ctr_reset_id,hid_profile,viewability,visits,visits_with_bounce,visits_robot,visits_robot_available,session_time_sum,page_views,new_user_visits,ymref_id,yandex_event_date,reporting_visits", "summing", "sdate"),
 ("PostImpStatsHourlyCH", "PostImpStatsHourly", "sdate,adv_sdate,colo_id,pub_account_id,tag_id,size_id,country_code,adv_account_id,campaign_id,ccg_id,cc_id,ccg_rate_id,colo_rate_id,site_rate_id,currency_exchange_id,delivery_threshold,num_shown,position,test,fraud,walled_garden,user_status,geo_channel_id,device_channel_id,ctr_reset_id,hid_profile,viewability,video_start,video_view,video_q1,video_mid,video_q3,video_complete,video_skip,video_pause,video_mute,video_unmute,video_resume,video_fullscreen,video_error,visibility", "summing", "sdate"),
 ("ColoStatsCH", "ColoStats", "colo_id,last_channel_update,last_campaign_update,software_version", "replacing", None),

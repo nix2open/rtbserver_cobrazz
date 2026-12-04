@@ -827,7 +827,6 @@ namespace AdServer::LogProcessing
   }
 
   const CreativeStatInnerData_V_3_5::FixedNum&
-  const CreativeStatInnerData_V_3_5::FixedNum&
   CreativeStatInnerData_V_3_5::adv_amount() const
   {
     return adv_amount_;
@@ -979,15 +978,59 @@ namespace AdServer::LogProcessing
   long CreativeStatInnerData::imps() const { return imps_; }
   long CreativeStatInnerData::clicks() const { return clicks_; }
   long CreativeStatInnerData::actions() const { return actions_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_amount() const { return adv_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_amount() const { return pub_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::isp_amount() const { return isp_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_comm_amount() const { return adv_comm_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_comm_amount() const { return pub_comm_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::adv_payable_comm_amount() const { return adv_payable_comm_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::pub_advcurrency_amount() const { return pub_advcurrency_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::isp_advcurrency_amount() const { return isp_advcurrency_amount_; }
-  const CreativeStatInnerData::FixedNum& CreativeStatInnerData::actual_pub_payout() const { return actual_pub_payout_; }
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::adv_amount() const
+  {
+    return adv_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::pub_amount() const
+  {
+    return pub_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::isp_amount() const
+  {
+    return isp_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::adv_comm_amount() const
+  {
+    return adv_comm_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::pub_comm_amount() const
+  {
+    return pub_comm_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::adv_payable_comm_amount() const
+  {
+    return adv_payable_comm_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::pub_advcurrency_amount() const
+  {
+    return pub_advcurrency_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::isp_advcurrency_amount() const
+  {
+    return isp_advcurrency_amount_;
+  }
+
+  const CreativeStatInnerData::FixedNum&
+  CreativeStatInnerData::actual_pub_payout() const
+  {
+    return actual_pub_payout_;
+  }
 
   CreativeStatKey::CreativeStatKey()
   {}

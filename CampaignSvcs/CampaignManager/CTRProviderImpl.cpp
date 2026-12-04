@@ -6,7 +6,7 @@
 #include <Generics/Singleton.hpp>
 #include <Generics/Rand.hpp>
 #include <Generics/BitAlgs.hpp>
-#include <Generics/Timer.hpp>
+#include <Generics/Time.hpp>
 #include <Commons/DecimalUtils.hpp>
 #include <Commons/FastJsonParser.hpp>
 #include <ProfilingCommons/FileReader.hpp>

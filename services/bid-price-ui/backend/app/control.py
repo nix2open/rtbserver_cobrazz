@@ -71,7 +71,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
         "percent", raw.get("default_percent", 0)),
     }
 
-  payload = {
+  payload: dict[str, Any] = {
     "default_mode": str(raw.get("default_mode", "off")).strip().lower(),
     "default_percent": raw.get("default_percent", 0),
     "max_uplift": raw.get("max_uplift", 0.15),
@@ -80,11 +80,17 @@ def validate_config(raw: Any) -> dict[str, Any]:
     "shade_step": raw.get("shade_step", 0.05),
     "sources": normalized_sources,
   }
+  if "schedule" in raw and raw["schedule"] is not None:
+    payload["schedule"] = raw["schedule"]
   try:
     model = BidPriceConfigModel.model_validate(payload)
   except Exception as exc:
     raise ValueError(str(exc)) from exc
-  return model.model_dump(mode="python")
+  dumped = model.model_dump(mode="python")
+  # Omit null schedule so FE JSON stays compact when unused.
+  if dumped.get("schedule") is None:
+    dumped.pop("schedule", None)
+  return dumped
 
 
 def _ssh_base(settings: Settings) -> list[str]:

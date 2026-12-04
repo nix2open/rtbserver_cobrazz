@@ -2,6 +2,8 @@
 #include <LogCommons/LogCommons.hpp>
 #include <LogCommons/LogCommons.ipp>
 
+#include <cmath>
+#include <cstdlib>
 #include <fstream>
 
 #include "BillingContainer.hpp"
@@ -999,7 +1001,27 @@ namespace AdServer::CampaignSvcs
       }
     }
 
-    return BidResult(true, min_ctr_goal);
+    double daily_fill = 0.0;
+    bool has_fill = eval_daily_fill_ratio_(
+      daily_fill,
+      state->ccgs,
+      state->ccgs_lock,
+      bid.ccg_id,
+      *resolve_result.ccg,
+      now);
+    if (!has_fill)
+    {
+      has_fill = eval_daily_fill_ratio_(
+        daily_fill,
+        state->campaigns,
+        state->campaigns_lock,
+        bid.campaign_id,
+        *resolve_result.campaign,
+        now);
+    }
+
+    return BidResult(
+      true, min_ctr_goal, BidUnavailableReason::UNSPECIFIED, has_fill, daily_fill);
   }
 
   BillingContainer::BidResult
@@ -1601,6 +1623,64 @@ namespace AdServer::CampaignSvcs
       it != amounts.end() ? it->second : nullptr;
 
     return delivery_limits_checker.check(amount_holder);
+  }
+
+  template<typename AmountMapType, typename DeliveryLimitsType>
+  bool
+  BillingContainer::eval_daily_fill_ratio_(
+    double& fill_out,
+    const AmountMapType& amounts,
+    StateSyncPolicy::Mutex& amounts_lock,
+    unsigned long object_id,
+    const DeliveryLimitsType& delivery_limits,
+    const Generics::Time& now)
+    noexcept
+  {
+    try
+    {
+      DeliveryLimitsChecker<DeliveryLimitsType> delivery_limits_checker(
+        delivery_limits, now, false);
+
+      if (!delivery_limits_checker.daily_budget_defined())
+      {
+        return false;
+      }
+
+      StateSyncPolicy::ReadGuard lock(amounts_lock);
+      auto it = amounts.find(object_id);
+      const BillingContainerState::AmountHolder* amount_holder =
+        it != amounts.end() ? it->second : nullptr;
+
+      RevenueDecimal day_budget = RevenueDecimal::ZERO;
+      if (!delivery_limits_checker.today_budget(day_budget, amount_holder) ||
+        day_budget <= RevenueDecimal::ZERO)
+      {
+        return false;
+      }
+
+      const Generics::Time adv_day =
+        DeliveryLimitsChecker<DeliveryLimitsType>::get_date_in_adv_tz(
+          delivery_limits, now);
+      const RevenueDecimal today_amount = amount_holder ?
+        amount_holder->get_day_amount(adv_day) : RevenueDecimal::ZERO;
+
+      const double budget_d = std::strtod(day_budget.str().c_str(), nullptr);
+      const double spent_d = std::strtod(today_amount.str().c_str(), nullptr);
+      if (!(budget_d > 0.0) || !std::isfinite(budget_d) || !std::isfinite(spent_d))
+      {
+        return false;
+      }
+      fill_out = spent_d / budget_d;
+      if (fill_out < 0.0)
+      {
+        fill_out = 0.0;
+      }
+      return true;
+    }
+    catch (...)
+    {
+      return false;
+    }
   }
 
   template<

@@ -694,6 +694,8 @@ namespace AdServer::CampaignSvcs
       unsigned long creative_id = 0;
       bool https_safe_flag = false;
       unsigned char expanding = 0;
+      bool has_daily_fill_ratio = false;
+      double daily_fill_ratio = 0.0;
     };
 
     struct AdSlotDebugResult

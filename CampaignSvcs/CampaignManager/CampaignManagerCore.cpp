@@ -2540,6 +2540,8 @@ namespace AdServer::CampaignSvcs
           cs_result.campaign_group_id = it->campaign->campaign_group_id;
           cs_result.advertiser_id = it->campaign->advertiser->account_id;
           cs_result.advertiser_name = it->campaign->advertiser->legal_name;
+          cs_result.has_daily_fill_ratio = it->campaign->has_daily_fill_ratio();
+          cs_result.daily_fill_ratio = it->campaign->daily_fill_ratio();
           cs_result.order_set_id = it->campaign->seq_set_rotate_imps > 0 ?
             it->creative->order_set_id : 0;
           cs_result.revenue = it->track_impr ? RevenueDecimal::ZERO : it->campaign->imp_revenue;
@@ -5034,6 +5036,9 @@ namespace AdServer::CampaignSvcs
     {
       campaign->advertiser->set_available(false);
     }
+
+    campaign->set_daily_fill_ratio(
+      check_result.has_daily_fill_ratio, check_result.daily_fill_ratio);
 
     /*
     if (check_result.deactivate_account ||

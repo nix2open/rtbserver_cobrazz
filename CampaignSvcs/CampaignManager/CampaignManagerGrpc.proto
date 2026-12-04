@@ -412,6 +412,8 @@ message CreativeSelectResult {
   uint64 creative_id = 15;
   bool https_safe_flag = 16;
   uint32 expanding = 17;
+  // From Billing check_available_bid: today_amount / daily_budget (CCG).
+  optional double daily_fill_ratio = 18;
 }
 
 message CreativeSelectDebugInfo {

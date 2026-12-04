@@ -28,7 +28,7 @@ app = FastAPI(
   description=(
     "Observability + control for BidPrice on DSP FE.\n\n"
     "Runtime recommend knobs live in `bid_price.json` "
-    "(`max_shade`, `max_uplift`, `min_wr_ratio`, `shade_step`) "
+    "(`max_shade`, `max_uplift`, `min_wr_ratio`, `shade_step`, `schedule`) "
     "and are edited via **PUT /api/control/config**. "
     "Catalog: **GET /api/control/knobs**. "
     "Interactive docs: `/docs` (Swagger UI), `/redoc`."
@@ -398,7 +398,11 @@ def control_config_schema() -> dict[str, Any]:
   return BidPriceConfigModel.model_json_schema()
 
 
-@app.get("/api/control/known_sources", tags=["control"])
+@app.get(
+  "/api/control/known_sources",
+  tags=["control"],
+  summary="Sources from bid logs vs config coverage",
+)
 def known_sources(
   days: int = Query(7, ge=1, le=60),
 ) -> dict[str, Any]:
@@ -418,11 +422,41 @@ LIMIT 200
   except Exception as exc:
     raise HTTPException(status_code=502, detail=str(exc)) from exc
   cfg = control.read_local_config(settings)
-  configured = sorted(cfg.get("sources") or {})
+  sources_cfg = cfg.get("sources") or {}
+  configured = sorted(sources_cfg.keys())
+  configured_set = set(configured)
+  default_mode = cfg.get("default_mode", "off")
+  default_percent = int(cfg.get("default_percent", 0) or 0)
+  via_default: list[dict[str, Any]] = []
+  overrides: list[dict[str, Any]] = []
+  for row in rows:
+    sid = str(row.get("source_id") or "")
+    if not sid:
+      continue
+    bids = int(row.get("bids") or 0)
+    if sid in configured_set:
+      block = sources_cfg.get(sid) or {}
+      overrides.append({
+        "source_id": sid,
+        "bids": bids,
+        "mode": block.get("mode", "off"),
+        "percent": int(block.get("percent", 0) or 0),
+      })
+    else:
+      via_default.append({
+        "source_id": sid,
+        "bids": bids,
+        "mode": default_mode,
+        "percent": default_percent,
+      })
   return {
     "days": days,
     "from_events": rows,
     "configured": configured,
+    "default_mode": default_mode,
+    "default_percent": default_percent,
+    "via_default": via_default,
+    "overrides": overrides,
     "elapsed_ms": ms,
   }
 

@@ -659,6 +659,8 @@ namespace AdServer::CampaignSvcs
     bool some_call_failed = false;
     bool available = false;
     RevenueDecimal goal_ctr = RevenueDecimal::ZERO;
+    bool has_daily_fill_ratio = false;
+    double daily_fill_ratio = 0.0;
     std::string billing_request_params = check_available_bid_request_params_(
       -1,
       "not called yet",
@@ -771,6 +773,11 @@ namespace AdServer::CampaignSvcs
       {
         available = true;
         goal_ctr = unpack_revenue_decimal_(check_available_bid_result->goal_ctr());
+        if (check_available_bid_result->has_daily_fill_ratio())
+        {
+          has_daily_fill_ratio = true;
+          daily_fill_ratio = check_available_bid_result->daily_fill_ratio();
+        }
         break;
       }
 
@@ -790,6 +797,8 @@ namespace AdServer::CampaignSvcs
     result.deactivate_ccg = deactivate_ccg;
     result.available = available;
     result.goal_ctr = goal_ctr;
+    result.has_daily_fill_ratio = has_daily_fill_ratio;
+    result.daily_fill_ratio = daily_fill_ratio;
 
     if (deactivate_ccg)
     {

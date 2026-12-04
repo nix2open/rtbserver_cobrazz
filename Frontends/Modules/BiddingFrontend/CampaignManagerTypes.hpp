@@ -52,6 +52,8 @@ namespace AdServer::Bidding::CampaignManager
     unsigned long creative_id = 0;
     bool https_safe_flag = false;
     unsigned char expanding = 0;
+    bool has_daily_fill_ratio = false;
+    double daily_fill_ratio = 0.0;
   };
 
   using CreativeSelectResultSeq = Generics::MonoVector<CreativeSelectResult>;

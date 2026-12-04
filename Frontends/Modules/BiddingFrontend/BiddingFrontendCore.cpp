@@ -479,6 +479,11 @@ namespace AdServer::Bidding
           dst_creative.creative_id = src_creative.creative_id();
           dst_creative.https_safe_flag = src_creative.https_safe_flag();
           dst_creative.expanding = src_creative.expanding();
+          if (src_creative.has_daily_fill_ratio())
+          {
+            dst_creative.has_daily_fill_ratio = true;
+            dst_creative.daily_fill_ratio = src_creative.daily_fill_ratio();
+          }
         }
 
         unpack_strings(src.external_visual_categories(), dst.external_visual_categories);

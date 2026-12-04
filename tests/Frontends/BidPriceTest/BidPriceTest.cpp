@@ -310,6 +310,107 @@ namespace
     expect(*loose + 1e-9 < *tight, "lower min_wr_ratio allows deeper shade");
     expect(std::fabs(*loose - 7.5) < 1e-9, "0.75 wr gate reaches ~25% shade");
   }
+
+  void
+  test_schedule_peak_knobs()
+  {
+    BP::Config cfg;
+    cfg.max_shade = 0.30;
+    cfg.min_wr_ratio = 0.85;
+    cfg.schedule.enabled = true;
+    cfg.schedule.timezone = "Europe/Moscow";
+    cfg.schedule.peak_start_hour = 0;
+    cfg.schedule.peak_end_hour = 9;
+    cfg.schedule.peak_max_shade = 0.70;
+    cfg.schedule.peak_min_wr_ratio = 0.55;
+    cfg.schedule.offpeak_max_shade = 0.40;
+    cfg.schedule.offpeak_min_wr_ratio = 0.80;
+
+    const BP::EffectiveKnobs peak =
+      BP::resolve_effective_knobs(cfg, 7, std::nullopt);
+    expect(std::fabs(peak.max_shade - 0.70) < 1e-9, "peak max_shade");
+    expect(std::fabs(peak.min_wr_ratio - 0.55) < 1e-9, "peak min_wr");
+
+    const BP::EffectiveKnobs off =
+      BP::resolve_effective_knobs(cfg, 12, std::nullopt);
+    expect(std::fabs(off.max_shade - 0.40) < 1e-9, "offpeak without fill");
+    expect(std::fabs(off.min_wr_ratio - 0.80) < 1e-9, "offpeak wr without fill");
+  }
+
+  void
+  test_schedule_catchup_lerp()
+  {
+    BP::Config cfg;
+    cfg.schedule.enabled = true;
+    cfg.schedule.timezone = "Europe/Moscow";
+    cfg.schedule.peak_start_hour = 0;
+    cfg.schedule.peak_end_hour = 9;
+    cfg.schedule.offpeak_max_shade = 0.50;
+    cfg.schedule.offpeak_min_wr_ratio = 0.75;
+    cfg.schedule.budget_catchup_fill_below = 0.50;
+    cfg.schedule.catchup_max_shade = 0.20;
+    cfg.schedule.catchup_min_wr_ratio = 0.90;
+    cfg.schedule.catchup_ramp_hours = 6.0;
+
+    // hour=12 → progress=(12-9)/6=0.5; fill=0.25 → under=(0.5-0.25)/0.5=0.5; t=0.25
+    const BP::EffectiveKnobs mid =
+      BP::resolve_effective_knobs(cfg, 12, 0.25);
+    expect(std::fabs(mid.max_shade - 0.425) < 1e-9, "catchup lerp shade");
+    expect(std::fabs(mid.min_wr_ratio - 0.7875) < 1e-9, "catchup lerp wr");
+
+    const BP::EffectiveKnobs filled =
+      BP::resolve_effective_knobs(cfg, 12, 0.80);
+    expect(std::fabs(filled.max_shade - 0.50) < 1e-9, "fill>=threshold stays offpeak");
+
+    const BP::EffectiveKnobs no_fill =
+      BP::resolve_effective_knobs(cfg, 12, std::nullopt);
+    expect(std::fabs(no_fill.max_shade - 0.50) < 1e-9, "unknown fill stays offpeak");
+  }
+
+  void
+  test_schedule_disabled_uses_root()
+  {
+    BP::Config cfg;
+    cfg.max_shade = 0.33;
+    cfg.min_wr_ratio = 0.88;
+    cfg.schedule.enabled = false;
+    cfg.schedule.peak_max_shade = 0.99;
+    const BP::EffectiveKnobs knobs =
+      BP::resolve_effective_knobs(cfg, 3, 0.1);
+    expect(std::fabs(knobs.max_shade - 0.33) < 1e-9, "disabled schedule → root shade");
+    expect(std::fabs(knobs.min_wr_ratio - 0.88) < 1e-9, "disabled schedule → root wr");
+  }
+
+  void
+  test_margin_uses_schedule_shade_floor()
+  {
+    BP::Config cfg;
+    cfg.default_mode = BP::Mode::Margin;
+    cfg.default_percent = 100;
+    cfg.max_shade = 0.30;
+    cfg.schedule.enabled = true;
+    cfg.schedule.peak_start_hour = 0;
+    cfg.schedule.peak_end_hour = 9;
+    cfg.schedule.peak_max_shade = 0.50;
+    cfg.schedule.peak_min_wr_ratio = 0.50;
+    cfg.schedule.offpeak_max_shade = 0.30;
+    cfg.schedule.offpeak_min_wr_ratio = 0.85;
+
+    BP::Input in;
+    in.request_id = "req-sch-floor";
+    in.source_id = "adr";
+    in.auction_type = 1;
+    in.bidfloor_cur = "RUB";
+    in.bid_currency = "RUB";
+    in.bidfloor = 1.0;
+    in.original_price = 10.0;
+    in.model_price = 1.0;
+    in.local_hour = 7;
+
+    const BP::Decision d = BP::evaluate(cfg, in, false);
+    expect(d.change_price, "schedule peak allows deeper shade");
+    expect(std::fabs(d.sent_price - 5.0) < 1e-9, "floor at original*(1-0.50)");
+  }
 }
 
 int
@@ -331,6 +432,10 @@ main()
     test_margin_respects_max_shade();
     test_optimal_can_raise();
     test_recommend_deeper_shade_with_lower_min_wr_ratio();
+    test_schedule_peak_knobs();
+    test_schedule_catchup_lerp();
+    test_schedule_disabled_uses_root();
+    test_margin_uses_schedule_shade_floor();
     std::cout << "BidPriceTest: OK" << std::endl;
     return 0;
   }

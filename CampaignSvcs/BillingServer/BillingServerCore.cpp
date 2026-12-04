@@ -91,7 +91,9 @@ namespace AdServer::CampaignSvcs
       return BidResultInfo{
         res.available,
         res.goal_ctr,
-        res.unavailable_reason};
+        res.unavailable_reason,
+        res.has_daily_fill_ratio,
+        res.daily_fill_ratio};
     }
     catch(const BillingProcessor::Exception& ex)
     {

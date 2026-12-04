@@ -183,6 +183,10 @@ namespace AdServer::CampaignSvcs
     {
       target.set_available(source.available);
       target.set_goal_ctr(GrpcAlgs::pack_decimal(source.goal_ctr));
+      if (source.has_daily_fill_ratio)
+      {
+        target.set_daily_fill_ratio(source.daily_fill_ratio);
+      }
 
       using Reason = BillingProcessor::BidUnavailableReason;
       switch(source.unavailable_reason)

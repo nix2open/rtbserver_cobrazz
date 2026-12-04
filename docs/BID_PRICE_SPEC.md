@@ -154,15 +154,20 @@
 
 `source_id` — значение `src` из `/openrtb?src=...`.
 
-- `default_mode` и `default_percent` действуют на источники без своего блока. Так включается доля всего трафика, без перечисления source.
-- Блок в `sources` заменяет оба поля для этого source. Проценты не перемножаются: у `adr` в примере 10%, даже если `default_percent` другой.
+- `default_mode` и `default_percent` — **настройки по умолчанию** для любого `src` без записи в `sources`. Новые SSP подхватываются сами, без правки JSON. Для покрытия всех ставок логом: `default_mode=shadow`, `default_percent=100`.
+- Блок в `sources` — только **overrides** (исключения). Заменяет оба поля для этого source. Проценты не перемножаются: у `adr` в примере 10%, даже если `default_percent` другой. Пустой `sources` = все src идут по defaults.
 - `percent` — целое 0…100. Нет поля `percent` у source → берётся `default_percent`, не 100. Чтобы забрать весь source, писать `100`.
 - Число вне 0…100, не число, неизвестный режим → для этой записи режим `off` и процент 0. Файл целиком при этом не отвергать: остальные source продолжают работать.
 - `default_mode` остаётся `off`, пока фаза 4 не пройдена хотя бы на одном source. Общим процентом ферму не включать.
-- `max_shade`: в `margin` модель не опускает ставку сильнее, чем на эту долю от `original` (0.30 = не ниже 70% исходной). Это только верхняя граница сетки recommend.
-- `min_wr_ratio`: кандидат отбрасывается, если predicted `P(win|price) < min_wr_ratio * P(win|original)`. Default `0.85`. Эффективный shade часто режет этот порог, а не `max_shade`.
+- `max_shade`: в `margin` модель не опускает ставку сильнее, чем на эту долю от `original` (0.30 = не ниже 70% исходной). Это только верхняя граница сетки recommend. Fallback, если `schedule` выключен.
+- `min_wr_ratio`: кандидат отбрасывается, если predicted `P(win|price) < min_wr_ratio * P(win|original)`. Default `0.85`. Эффективный shade часто режет этот порог, а не `max_shade`. Fallback без schedule.
 - `shade_step`: шаг сетки относительной цены в `recommend` (default `0.05`). Все knobs задаются в JSON / UI / API, без хардкода в горячем пути.
 - `max_uplift`: в `optimal` потолок над `original`. В `margin` не используется.
+- `schedule` (опционально): hour + budget-aware давление shade. TZ только `Europe/Moscow` (UTC+3).
+  - `hour ∈ [peak_start_hour, peak_end_hour)` → `peak_max_shade` / `peak_min_wr_ratio` (утро, жёстче).
+  - после peak: если с Billing пришёл `daily_fill_ratio` и он `< budget_catchup_fill_below` → lerp к `catchup_*` (слабее shade, добор бюджета); иначе `offpeak_*`.
+  - fill неизвестен / нет daily budget → после peak только `offpeak_*`.
+  `daily_fill_ratio` = CCG `today_amount / daily_budget` из `check_available_bid` (прокидывается CM → FE). `ENGINE_VERSION=2`.
 
 Пример выше: 10% бидов `adr` в `margin`, все биды `slt` в `shadow`, остальные source выключены. Срез «часть трафика одного source» и срез «весь указанный source» задаются одним файлом.
 

@@ -893,6 +893,15 @@ namespace AdServer::CampaignSvcs::AdInstances
     set_min_ctr_goal(const RevenueDecimal& goal_ctr)
       const noexcept;
 
+    void
+    set_daily_fill_ratio(bool has_value, double fill_ratio) const noexcept;
+
+    bool
+    has_daily_fill_ratio() const noexcept;
+
+    double
+    daily_fill_ratio() const noexcept;
+
     unsigned long
     int_min_ctr_goal() const noexcept;
 
@@ -987,6 +996,8 @@ namespace AdServer::CampaignSvcs::AdInstances
     mutable RevenueDecimal cpc_controller_k_;
     mutable bool cpc_catchup_mode_;
     mutable bool cpc_paused_;
+    mutable bool has_daily_fill_ratio_;
+    mutable double daily_fill_ratio_;
 
   protected:
     virtual
@@ -1398,7 +1409,9 @@ namespace AdServer::CampaignSvcs::AdInstances
       int_min_ctr_goal_(0),
       cpc_controller_k_(REVENUE_ONE),
       cpc_catchup_mode_(false),
-      cpc_paused_(false)
+      cpc_paused_(false),
+      has_daily_fill_ratio_(false),
+      daily_fill_ratio_(0.0)
   {}
 
   inline RevenueDecimal
@@ -1575,6 +1588,25 @@ namespace AdServer::CampaignSvcs::AdInstances
     available_ = available_val;
     set_min_ctr_goal(goal_ctr);
     mem_barrier += 1;
+  }
+
+  inline void
+  Campaign::set_daily_fill_ratio(bool has_value, double fill_ratio) const noexcept
+  {
+    has_daily_fill_ratio_ = has_value;
+    daily_fill_ratio_ = fill_ratio;
+  }
+
+  inline bool
+  Campaign::has_daily_fill_ratio() const noexcept
+  {
+    return has_daily_fill_ratio_;
+  }
+
+  inline double
+  Campaign::daily_fill_ratio() const noexcept
+  {
+    return daily_fill_ratio_;
   }
 
   inline void

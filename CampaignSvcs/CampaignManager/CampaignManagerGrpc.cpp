@@ -676,6 +676,10 @@ namespace AdServer::CampaignSvcs
       target.set_creative_id(source.creative_id);
       target.set_https_safe_flag(source.https_safe_flag);
       target.set_expanding(source.expanding);
+      if (source.has_daily_fill_ratio)
+      {
+        target.set_daily_fill_ratio(source.daily_fill_ratio);
+      }
     }
 
     void

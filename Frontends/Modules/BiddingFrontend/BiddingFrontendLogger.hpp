@@ -63,7 +63,7 @@ namespace AdServer::Bidding
       InventorySampleParams(InventorySampleParams&&) = delete;
       InventorySampleParams& operator=(InventorySampleParams&&) = delete;
 
-      static constexpr std::size_t ARENA_SIZE = 1024;
+      static constexpr std::size_t ARENA_SIZE = 2048;
 
       Generics::MonoAllocatorFixedArena<ARENA_SIZE> arena;
       Generics::MonoString request_id;
@@ -81,6 +81,21 @@ namespace AdServer::Bidding
       Generics::MonoString tag_id;
       Generics::MonoString deal_id;
       Generics::MonoString bidfloor_cur;
+      Generics::MonoString make;
+      Generics::MonoString model;
+      Generics::MonoString os_version;
+      Generics::MonoString carrier;
+      Generics::MonoString language;
+      Generics::MonoString connection_type;
+      Generics::MonoString api;
+      Generics::MonoString auction_type;
+      Generics::MonoString private_auction;
+      Generics::MonoString instl;
+      Generics::MonoString rewarded;
+      Generics::MonoString skippable;
+      Generics::MonoString video_placement;
+      Generics::MonoString secure;
+      Generics::MonoString has_device_id;
       unsigned long user_known = 0;
       double bidfloor = 0;
       unsigned long long uid_hash = 0;

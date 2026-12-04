@@ -36,7 +36,22 @@ namespace AdServer::LogProcessing
     write_string_as_csv(os, data.deal_id) << ',';
     write_string_as_csv(os, data.bidfloor_cur) << ',';
     os << data.bidfloor << ',';
-    os << data.uid_hash;
+    os << data.uid_hash << ',';
+    write_string_as_csv(os, data.make) << ',';
+    write_string_as_csv(os, data.model) << ',';
+    write_string_as_csv(os, data.os_version) << ',';
+    write_string_as_csv(os, data.carrier) << ',';
+    write_string_as_csv(os, data.language) << ',';
+    write_string_as_csv(os, data.connection_type) << ',';
+    write_string_as_csv(os, data.api) << ',';
+    write_string_as_csv(os, data.auction_type) << ',';
+    write_string_as_csv(os, data.private_auction) << ',';
+    write_string_as_csv(os, data.instl) << ',';
+    write_string_as_csv(os, data.rewarded) << ',';
+    write_string_as_csv(os, data.skippable) << ',';
+    write_string_as_csv(os, data.video_placement) << ',';
+    write_string_as_csv(os, data.secure) << ',';
+    write_string_as_csv(os, data.has_device_id);
     return os;
   }
 }

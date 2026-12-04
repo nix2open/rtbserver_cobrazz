@@ -28,7 +28,26 @@ OUT_FIELDS = [
   'bidfloor_cur',
   'bidfloor',
   'uid_hash',
+  'make',
+  'model',
+  'os_version',
+  'carrier',
+  'language',
+  'connection_type',
+  'api',
+  'auction_type',
+  'private_auction',
+  'instl',
+  'rewarded',
+  'skippable',
+  'video_placement',
+  'secure',
+  'has_device_id',
 ]
+
+# Legacy FE rows (pre-expand) have 21 data columns after Timestamp...UidHash.
+LEGACY_COLS = 21
+EXPANDED_COLS = 36
 
 
 def normalize_country(value: str) -> str:
@@ -52,6 +71,12 @@ def normalize_domain(value: str) -> str:
   return v
 
 
+def _cell(row: list[str], idx: int, default: str = '') -> str:
+  if idx < len(row):
+    return row[idx]
+  return default
+
+
 def main(argv: list[str]) -> int:
   writer = csv.writer(sys.stdout)
   writer.writerow(OUT_FIELDS)
@@ -62,31 +87,35 @@ def main(argv: list[str]) -> int:
       if not header:
         continue
       for row in reader:
-        if len(row) < 21:
+        if len(row) < LEGACY_COLS:
           continue
-        writer.writerow([
-          row[0],
-          row[1],
-          row[2],
-          row[3],
-          row[4],
-          row[5],
-          normalize_country(row[6]),
-          row[7],
-          row[8],
-          row[9],
-          row[10],
-          row[11],
-          row[12],
-          normalize_domain(row[13]),
-          row[14],
-          row[15],
-          row[16] or '0',
-          row[17],
-          row[18] or 'RUB',
-          row[19] or '0',
-          row[20] or '0',
-        ])
+        out = [
+          _cell(row, 0),
+          _cell(row, 1),
+          _cell(row, 2),
+          _cell(row, 3),
+          _cell(row, 4),
+          _cell(row, 5),
+          normalize_country(_cell(row, 6)),
+          _cell(row, 7),
+          _cell(row, 8),
+          _cell(row, 9),
+          _cell(row, 10),
+          _cell(row, 11),
+          _cell(row, 12),
+          normalize_domain(_cell(row, 13)),
+          _cell(row, 14),
+          _cell(row, 15),
+          _cell(row, 16) or '0',
+          _cell(row, 17),
+          _cell(row, 18) or 'RUB',
+          _cell(row, 19) or '0',
+          _cell(row, 20) or '0',
+        ]
+        # Expanded dims: empty for legacy files until FE ≥ this release.
+        for i in range(LEGACY_COLS, EXPANDED_COLS):
+          out.append(_cell(row, i))
+        writer.writerow(out)
   return 0
 
 

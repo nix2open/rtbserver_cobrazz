@@ -170,7 +170,22 @@ namespace AdServer::Bidding
       app_bundle(arena.arena()),
       tag_id(arena.arena()),
       deal_id(arena.arena()),
-      bidfloor_cur(arena.arena())
+      bidfloor_cur(arena.arena()),
+      make(arena.arena()),
+      model(arena.arena()),
+      os_version(arena.arena()),
+      carrier(arena.arena()),
+      language(arena.arena()),
+      connection_type(arena.arena()),
+      api(arena.arena()),
+      auction_type(arena.arena()),
+      private_auction(arena.arena()),
+      instl(arena.arena()),
+      rewarded(arena.arena()),
+      skippable(arena.arena()),
+      video_placement(arena.arena()),
+      secure(arena.arena()),
+      has_device_id(arena.arena())
   {}
 
   BiddingFrontendLogger::BidPriceEventParams::BidPriceEventParams()
@@ -423,6 +438,25 @@ namespace AdServer::Bidding
       data.bidfloor_cur.assign(params.bidfloor_cur.data(), params.bidfloor_cur.size());
       data.bidfloor = params.bidfloor;
       data.uid_hash = params.uid_hash;
+      data.make.assign(params.make.data(), params.make.size());
+      data.model.assign(params.model.data(), params.model.size());
+      data.os_version.assign(params.os_version.data(), params.os_version.size());
+      data.carrier.assign(params.carrier.data(), params.carrier.size());
+      data.language.assign(params.language.data(), params.language.size());
+      data.connection_type.assign(
+        params.connection_type.data(), params.connection_type.size());
+      data.api.assign(params.api.data(), params.api.size());
+      data.auction_type.assign(params.auction_type.data(), params.auction_type.size());
+      data.private_auction.assign(
+        params.private_auction.data(), params.private_auction.size());
+      data.instl.assign(params.instl.data(), params.instl.size());
+      data.rewarded.assign(params.rewarded.data(), params.rewarded.size());
+      data.skippable.assign(params.skippable.data(), params.skippable.size());
+      data.video_placement.assign(
+        params.video_placement.data(), params.video_placement.size());
+      data.secure.assign(params.secure.data(), params.secure.size());
+      data.has_device_id.assign(
+        params.has_device_id.data(), params.has_device_id.size());
 
       inventory_logger_->add_record(std::move(data));
     }

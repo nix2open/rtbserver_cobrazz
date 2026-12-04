@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <string_view>
 #include <cstdlib>
 #include <cstring>
@@ -565,6 +566,8 @@ namespace AdServer::Bidding
       }
 
       target.process_time = source.process_time();
+      target.ctr_time = source.ctr_time();
+      target.auction_time = source.auction_time();
       target.debug_info.colo_id = source.debug_info().colo_id();
       unpack_ids(source.debug_info().geo_channels(), target.debug_info.geo_channels);
       unpack_ids(source.debug_info().platform_channels(), target.debug_info.platform_channels);
@@ -859,6 +862,41 @@ namespace AdServer::Bidding
       request_info.additional_info.tagid.size());
     params.user_known = (request_info.user_id || !request_info.idfa.empty() ||
       !request_info.advertising_id.empty()) ? 1 : 0;
+    params.make.assign(request_info.inv_make.data(), request_info.inv_make.size());
+    params.model.assign(request_info.inv_model.data(), request_info.inv_model.size());
+    params.os_version.assign(
+      request_info.inv_os_version.data(), request_info.inv_os_version.size());
+    params.carrier.assign(
+      request_info.inv_carrier.data(), request_info.inv_carrier.size());
+    params.language.assign(
+      request_info.inv_language.data(), request_info.inv_language.size());
+    params.connection_type.assign(
+      request_info.inv_connection_type.data(),
+      request_info.inv_connection_type.size());
+    params.api.assign(request_info.inv_api.data(), request_info.inv_api.size());
+    params.deal_id.assign(
+      request_info.inv_deal_id.data(), request_info.inv_deal_id.size());
+    params.video_placement.assign(
+      request_info.inv_video_placement.data(),
+      request_info.inv_video_placement.size());
+    if (request_info.auction_type.has_value())
+    {
+      char buf[32];
+      const int n = ::snprintf(buf, sizeof(buf), "%ld", *request_info.auction_type);
+      if (n > 0)
+      {
+        params.auction_type.assign(buf, static_cast<std::size_t>(n));
+      }
+    }
+    if (request_info.inv_private_auction.has_value())
+    {
+      params.private_auction.assign(*request_info.inv_private_auction ? "1" : "0", 1);
+    }
+    params.instl.assign(request_info.inv_instl ? "1" : "0", 1);
+    params.rewarded.assign(request_info.inv_rewarded ? "1" : "0", 1);
+    params.skippable.assign(request_info.inv_skippable ? "1" : "0", 1);
+    params.secure.assign(request_info.inv_secure ? "1" : "0", 1);
+    params.has_device_id.assign(request_info.inv_has_device_id ? "1" : "0", 1);
 
     if (!request_info.ad_slots.empty())
     {
@@ -2114,6 +2152,22 @@ namespace AdServer::Bidding
           GrpcAlgs::unpack_time(campaign_match_result->process_time);
       }
 
+      if (stats_.in())
+      {
+        if (!campaign_match_result->ctr_time.empty())
+        {
+          stats_->observe_stage(
+            ProcessingStage::Ctr,
+            GrpcAlgs::unpack_time(campaign_match_result->ctr_time));
+        }
+        if (!campaign_match_result->auction_time.empty())
+        {
+          stats_->observe_stage(
+            ProcessingStage::Auction,
+            GrpcAlgs::unpack_time(campaign_match_result->auction_time));
+        }
+      }
+
       if (check_interrupt_(FUN, Stage::CampaignSelection, request_task.get()))
       {
         flush_stats();
@@ -2679,6 +2733,7 @@ namespace AdServer::Bidding
         stats_->add_endpoint_timeout(
           request_task->metrics_path(),
           request_task->metrics_source());
+        stats_->observe_processing(ProcessingOutcome::Timeout, timeout);
       }
     }
 

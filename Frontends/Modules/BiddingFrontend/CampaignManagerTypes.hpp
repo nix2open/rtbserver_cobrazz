@@ -222,6 +222,8 @@ namespace AdServer::Bidding::CampaignManager
     std::shared_ptr<Generics::MonoAllocatorArena> arena_;
     AdSlotResultSeq ad_slots;
     std::string process_time;
+    std::string ctr_time;
+    std::string auction_time;
     AdRequestDebugInfo debug_info;
   };
 

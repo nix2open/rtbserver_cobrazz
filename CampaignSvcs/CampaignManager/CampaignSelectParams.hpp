@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -136,6 +137,9 @@ namespace AdServer::CampaignSvcs
     std::optional<float> ssp_ctr;
     std::optional<float> ssp_viewability;
     std::optional<float> ssp_vtr;
+
+    // Optional sink for CTR predict wall time (microseconds). Not owned.
+    std::atomic<long long>* ctr_time_us_sink = nullptr;
 
   private:
     ~CampaignSelectParams() noexcept

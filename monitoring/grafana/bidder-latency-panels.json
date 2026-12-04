@@ -1,0 +1,542 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Панели задержек FE для переноса в дашборд Bidder. После релиза feat/bid-processing-latency-metrics — histogram p50/p95/p99 по outcome и stage (вкл. RIM, auction, CTR, response). Legacy avg-панели сохранены. См. bidder-latency-panels.md",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 900,
+      "title": "Задержки обработки",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Ограничения текущих метрик: только среднее (не перцентили); CTR predict неотделим от выбора кампании; время формирования ответа (serialize) не замеряется. p50/p95/p99 и split bid/nobid — после релиза histogram-метрик.",
+      "gridPos": { "h": 3, "w": 24, "x": 0, "y": 1 },
+      "id": 901,
+      "options": {
+        "code": { "language": "markdown", "showLineNumbers": false, "showMiniMap": false },
+        "content": "**Histogram (после релиза метрик):** `rtb_processing_seconds_*` по `outcome=bid|nobid|timeout` и `rtb_stage_seconds_*` по `stage` (в т.ч. `history_match`, `auction`, `ctr`, `response`).\n\n**Legacy avg** ниже — по старым `*_total_time` (совместимость).\n\nPromQL: `histogram_quantile(0.99, sum by (le, outcome) (rate(rtb_processing_seconds_bucket[1m])))`.",
+        "mode": "markdown"
+      },
+      "title": "Метрики задержек",
+      "type": "text"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 29 },
+      "id": 940,
+      "title": "Перцентили (histogram)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "p50/p95/p99 E2E по outcome. Требует rtb_processing_seconds_* после релиза FE.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never" },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 30 },
+      "id": 941,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, outcome) (rate(rtb_processing_seconds_bucket{instance=~\"$instance\",outcome=~\"bid|nobid\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{outcome}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(rtb_processing_seconds_bucket{instance=~\"$instance\",outcome=~\"bid|nobid\"}[$__rate_interval])))",
+          "legendFormat": "p95 {{outcome}}",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, outcome) (rate(rtb_processing_seconds_bucket{instance=~\"$instance\",outcome=~\"bid|nobid\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{outcome}}",
+          "refId": "C"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, outcome) (rate(rtb_processing_seconds_bucket{instance=~\"$instance\",outcome=\"timeout\"}[$__rate_interval])))",
+          "legendFormat": "p99 timeout",
+          "refId": "D"
+        }
+      ],
+      "title": "E2E p50/p95/p99 (bid / nobid / timeout)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "p95 по этапам: RIM, аукцион, CTR, формирование ответа, campaign_selection RPC.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never" },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 30 },
+      "id": 942,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(rtb_stage_seconds_bucket{instance=~\"$instance\",stage=\"history_match\"}[$__rate_interval])))",
+          "legendFormat": "p95 RIM (history_match)",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(rtb_stage_seconds_bucket{instance=~\"$instance\",stage=\"auction\"}[$__rate_interval])))",
+          "legendFormat": "p95 аукцион/стратегия",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(rtb_stage_seconds_bucket{instance=~\"$instance\",stage=\"ctr\"}[$__rate_interval])))",
+          "legendFormat": "p95 CTR predict",
+          "refId": "C"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(rtb_stage_seconds_bucket{instance=~\"$instance\",stage=\"response\"}[$__rate_interval])))",
+          "legendFormat": "p95 формирование ответа",
+          "refId": "D"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(rtb_stage_seconds_bucket{instance=~\"$instance\",stage=\"campaign_selection\"}[$__rate_interval])))",
+          "legendFormat": "p95 CM RPC (целиком)",
+          "refId": "E"
+        }
+      ],
+      "title": "Этапы p95 (RIM / аукцион / CTR / response)",
+      "type": "timeseries"
+    },
+
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Воронка FE: входящие запросы, завершённые, ставка (bid), отказ (nobid), таймаут, skip. Счётчики, не latency.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "axisBorderShow": false,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": { "group": "A", "mode": "none" }
+          },
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 910,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "запросы",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "завершённые",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_bid_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "со ставкой (bid)",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_timeout_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "таймаут",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_skip_total{instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "skip",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_bid_responses_total{instance=~\"$instance\",path=~\"$path\"}[$__rate_interval]))",
+          "legendFormat": "HTTP bid (200)",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_nobid_responses_total{instance=~\"$instance\",path=~\"$path\"}[$__rate_interval]))",
+          "legendFormat": "HTTP nobid (204)",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_requests_timeout_total{instance=~\"$instance\",path=~\"$path\"}[$__rate_interval]))",
+          "legendFormat": "таймаут по path",
+          "refId": "H"
+        }
+      ],
+      "title": "Нагрузка и воронка",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Среднее wall-time от старта processing до flush (успешно завершённые). rtb_request_time_counter — сумма микросекунд. Это среднее, не перцентиль; bid и nobid не разделены.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 911,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "среднее E2E",
+          "refId": "A"
+        }
+      ],
+      "title": "Среднее E2E (bidrequest → конец processing)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Среднее время этапов FE (wall). *_total_time в секундах. «Выбор кампании» = стратегия/аукцион + CTR predict внутри одного RPC CampaignManager — отдельно CTR пока нет. Формирование ответа не входит.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": { "group": "A", "mode": "normal" }
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 12 },
+      "id": 920,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_user_resolving_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_user_resolving_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "разрешение пользователя (UserBind)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_trigger_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_trigger_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "матч каналов (ChannelServer)",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_history_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_history_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "история RIM (UserInfoManager)",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_campaign_selection_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_campaign_selection_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "выбор кампании (аукцион + CTR)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(rtb_request_history_post_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_history_post_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "post-match (freq caps)",
+          "refId": "E"
+        }
+      ],
+      "title": "Среднее по этапам FE",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Доля среднего времени этапа от среднего E2E. Показывает, где на среднем «теряем» время. Не перцентиль; этапы могут перекрываться по смыслу с gRPC wait.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": { "group": "A", "mode": "normal" }
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 12 },
+      "id": 921,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "(sum(rate(rtb_request_user_resolving_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_user_resolving_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)) / clamp_min(sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9), 1e-9)",
+          "legendFormat": "доля: UserBind",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "(sum(rate(rtb_request_trigger_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_trigger_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)) / clamp_min(sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9), 1e-9)",
+          "legendFormat": "доля: ChannelServer",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "(sum(rate(rtb_request_history_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_history_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)) / clamp_min(sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9), 1e-9)",
+          "legendFormat": "доля: RIM",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "(sum(rate(rtb_request_campaign_selection_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_campaign_selection_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)) / clamp_min(sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9), 1e-9)",
+          "legendFormat": "доля: аукцион+CTR",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "(sum(rate(rtb_request_history_post_match_total_time{instance=~\"$instance\"}[$__rate_interval])) / clamp_min(sum(rate(rtb_request_history_post_match_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)) / clamp_min(sum(rate(rtb_request_time_counter{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(rtb_request_finished_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9), 1e-9)",
+          "legendFormat": "доля: post-match",
+          "refId": "E"
+        }
+      ],
+      "title": "Доля времени этапов от E2E",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Сколько запросов сейчас на каждом этапе FE (gauge).",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 21 },
+      "id": 930,
+      "options": {
+        "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "всего в работе",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_user_resolving_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "UserBind",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_trigger_match_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "ChannelServer",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_history_match_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "RIM",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_campaign_selection_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "CampaignManager",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rtb_request_history_post_match_in_progress{instance=~\"$instance\"})",
+          "legendFormat": "post-match",
+          "refId": "F"
+        }
+      ],
+      "title": "In-progress по этапам",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "description": "Среднее ожидание ответа gRPC-клиента на FE (сумма µs / число ожиданий). Это клиентский wait, не чистый CPU сервиса. CTR внутри CM сюда не выделен.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
+      "id": 931,
+      "options": {
+        "legend": { "calcs": ["mean", "lastNotNull", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(user_info_client_response_wait_time{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(user_info_client_response_wait_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "RIM: среднее ожидание ответа",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(campaign_client_response_wait_time{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(campaign_client_response_wait_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "CampaignManager: среднее ожидание ответа",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(user_info_client_queue_wait_time{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(user_info_client_queue_wait_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "RIM: среднее ожидание в очереди",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "sum(rate(campaign_client_queue_wait_time{instance=~\"$instance\"}[$__rate_interval])) / 1e6 / clamp_min(sum(rate(campaign_client_queue_wait_total{instance=~\"$instance\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "CampaignManager: среднее ожидание в очереди",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "max(user_info_client_response_wait_max_time{instance=~\"$instance\"}) / 1e6",
+          "legendFormat": "RIM: max wait (с момента старта процесса)",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+          "expr": "max(campaign_client_response_wait_max_time{instance=~\"$instance\"}) / 1e6",
+          "legendFormat": "CampaignManager: max wait (с момента старта процесса)",
+          "refId": "F"
+        }
+      ],
+      "title": "gRPC ожидание (RIM и CampaignManager)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["bidder", "latency", "rtb", "fe"],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+        "definition": "label_values(rtb_request_total, instance)",
+        "includeAll": true,
+        "label": "Инстанс FE",
+        "multi": true,
+        "name": "instance",
+        "query": { "query": "label_values(rtb_request_total, instance)", "refId": "StandardVariableQuery" },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+        "definition": "label_values(rtb_requests_total, path)",
+        "includeAll": true,
+        "label": "Путь",
+        "multi": true,
+        "name": "path",
+        "query": { "query": "label_values(rtb_requests_total, path)", "refId": "StandardVariableQuery" },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Bidder — задержки (панели для слияния)",
+  "uid": "bidder-latency-panels",
+  "version": 1,
+  "weekStart": ""
+}

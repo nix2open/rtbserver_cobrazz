@@ -262,12 +262,11 @@
       </div>
 
       <div class="panel">
-        <h2 style="color:var(--text)">Конфиг оптимизации</h2>
+        <h2 style="color:var(--text)">Настройки по умолчанию</h2>
         <p class="hint">
-          На source: режим + доля трафика (0–100%).
-          Без своей записи действует default. Режимы: off / shadow / margin / optimal.
-          Все knobs recommend (max_shade / min_wr_ratio / shade_step / max_uplift) пишутся в
-          <code>bid_price.json</code> и подхватываются FE без хардкода в бинаре.
+          Действуют на <strong>все</strong> src без строки в таблице исключений.
+          Новые SSP подхватываются сами — в JSON их добавлять не нужно.
+          Режимы: off / shadow / margin / optimal.
           API: <a href="/docs" target="_blank" rel="noopener">/docs</a>.
         </p>
         <div class="row">
@@ -289,9 +288,10 @@
             </select>
           </label>
         </div>
+
         <h2 style="color:var(--text); margin-top:16px">Recommend / model knobs</h2>
         <p class="hint">
-          Эффективный shade ≈ min(max_shade, глубина пока predicted WR ≥ min_wr_ratio × baseline).
+          Глобальные. Эффективный shade ≈ min(max_shade, глубина пока predicted WR ≥ min_wr_ratio × baseline).
         </p>
         <div class="row">
           <label>Макс. занижение (max_shade)
@@ -309,7 +309,20 @@
           </label>
         </div>
 
-        <h2 style="color:var(--text); margin-top:8px">Источники (SSP / src)</h2>
+        <h2 style="color:var(--text); margin-top:16px">Активные src из логов</h2>
+        <p class="hint">
+          За 7 дней из ClickHouse. «через default» — нет в JSON, действуют настройки выше.
+          Ничего сюда автоматически не пишется.
+        </p>
+        <div id="srcCoverage" class="fanout" style="margin-top:4px">Загрузка…</div>
+
+        <h2 style="color:var(--text); margin-top:16px">Исключения (overrides)</h2>
+        <p class="hint">
+          Только отличия от defaults (например btw → margin 80%).
+          Строка в таблице <strong>полностью заменяет</strong> default для этого src.
+          Пустая таблица = все src идут по настройкам по умолчанию.
+        </p>
+        <div id="overrideWarn" class="note" hidden></div>
         <table class="src-table" id="srcTable">
           <thead>
             <tr>
@@ -322,8 +335,10 @@
           <tbody id="srcBody"></tbody>
         </table>
         <div class="src-actions">
-          <button id="btnAddSource" class="secondary" type="button">+ source</button>
-          <button id="btnSuggestSources" class="secondary" type="button">Подставить из ClickHouse</button>
+          <button id="btnAddSource" class="secondary" type="button">+ override</button>
+          <button id="btnReloadSaved" class="secondary" type="button">Подставить сохранённые</button>
+          <button id="btnSuggestSources" class="secondary" type="button">Обновить список из CH</button>
+          <button id="btnPruneOverrides" class="secondary" type="button">Убрать лишние (= default)</button>
           <button id="btnSaveConfig" type="button">Сохранить и раскатить</button>
         </div>
         <div id="cfgFanout" class="fanout" style="margin-top:12px"></div>
@@ -466,6 +481,60 @@
       if (!analytics) loadControl();
     }
 
+    function defaultModePercent() {
+      return {
+        mode: $('defaultMode').value || 'shadow',
+        percent: Number($('defaultPercent').value) || 0,
+      };
+    }
+
+    function renderCoverage(res) {
+      const el = $('srcCoverage');
+      if (!el) return;
+      const via = res.via_default || [];
+      const over = res.overrides || [];
+      const dm = res.default_mode || $('defaultMode').value;
+      const dp = res.default_percent ?? Number($('defaultPercent').value);
+      const lines = [
+        `default=${dm}/${dp}% · через default: ${via.length} · overrides: ${over.length} · дней=${res.days || 7}`,
+      ];
+      if (via.length) {
+        lines.push('через default:');
+        for (const r of via.slice(0, 40)) {
+          lines.push(
+            `  ${r.source_id}  bids=${fmt(r.bids)}  → ${r.mode}/${r.percent}%`);
+        }
+        if (via.length > 40) lines.push(`  … ещё ${via.length - 40}`);
+      } else {
+        lines.push('через default: (нет src в логах вне overrides)');
+      }
+      if (over.length) {
+        lines.push('overrides (из логов):');
+        for (const r of over.slice(0, 40)) {
+          lines.push(
+            `  ${r.source_id}  bids=${fmt(r.bids)}  ${r.mode}/${r.percent}%`);
+        }
+      }
+      el.textContent = lines.join('\n');
+    }
+
+    async function loadCoverage() {
+      const el = $('srcCoverage');
+      if (el) el.textContent = 'Загрузка…';
+      try {
+        const res = await fetch('/api/control/known_sources?days=7').then(r => r.json());
+        if (res.detail) {
+          throw new Error(
+            typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
+        }
+        renderCoverage(res);
+        return res;
+      } catch (e) {
+        if (el) el.textContent = 'Не удалось загрузить: ' + String(e.message || e);
+        return null;
+      }
+    }
+
     async function loadAnalytics() {
       $('error').hidden = true;
       $('note').hidden = true;
@@ -569,8 +638,10 @@
         btn.onclick = () => {
           sourceRows.splice(Number(btn.dataset.del), 1);
           renderSourceRows();
+          updateOverrideWarn();
         };
       });
+      updateOverrideWarn();
     }
 
     function collectConfig() {
@@ -608,6 +679,51 @@
         percent: src[id].percent ?? 0,
       }));
       renderSourceRows();
+      updateOverrideWarn();
+    }
+
+    function updateOverrideWarn() {
+      const el = $('overrideWarn');
+      if (!el) return;
+      const d = defaultModePercent();
+      const blocking = sourceRows.filter((r) => {
+        const id = (r.id || '').trim();
+        if (!id) return false;
+        return r.mode !== d.mode || Number(r.percent) !== Number(d.percent);
+      });
+      const sameAsDefault = sourceRows.filter((r) => {
+        const id = (r.id || '').trim();
+        if (!id) return false;
+        return r.mode === d.mode && Number(r.percent) === Number(d.percent);
+      });
+      const zeroed = sourceRows.filter((r) => {
+        const id = (r.id || '').trim();
+        return id && (Number(r.percent) === 0 || r.mode === 'off');
+      });
+      if (!sourceRows.length) {
+        el.hidden = true;
+        return;
+      }
+      const parts = [];
+      parts.push(
+        `Сейчас в overrides ${sourceRows.length} src. ` +
+        `Default ${d.mode}/${d.percent}% действует только на src БЕЗ строки в таблице.`);
+      if (zeroed.length) {
+        parts.push(
+          `${zeroed.length} строк с off или долей 0% полностью выключают эти src ` +
+          `(default на них не действует).`);
+      }
+      if (sameAsDefault.length) {
+        parts.push(
+          `${sameAsDefault.length} строк совпадают с default — их можно убрать кнопкой «Убрать лишние».`);
+      }
+      if (blocking.length && d.mode !== 'off' && d.percent > 0) {
+        parts.push(
+          `Отличаются от default: ${blocking.map((r) => r.id).slice(0, 12).join(', ')}` +
+          (blocking.length > 12 ? `… (+${blocking.length - 12})` : '') + '.');
+      }
+      el.hidden = false;
+      el.textContent = parts.join(' ');
     }
 
     function formatFanout(res) {
@@ -646,7 +762,7 @@
           $('hostTable').innerHTML = `<div class="empty">нет данных о хостах</div>`;
         } else {
           $('hostTable').innerHTML = `<table><thead><tr>
-            <th>хост</th><th>ssh</th><th>disable</th><th>sources</th><th>default</th><th>ошибка</th>
+            <th>хост</th><th>ssh</th><th>disable</th><th>overrides</th><th>default</th><th>ошибка</th>
           </tr></thead><tbody>${hosts.map(h => {
             const src = h.config && h.config.sources ? Object.keys(h.config.sources).join(', ') : '—';
             const def = h.config
@@ -662,6 +778,7 @@
             </tr>`;
           }).join('')}</tbody></table>`;
         }
+        await loadCoverage();
       } catch (e) {
         $('controlError').hidden = false;
         $('controlError').textContent = String(e.message || e);
@@ -708,22 +825,89 @@
       }
     }
 
-    async function suggestSources() {
+    async function reloadSavedConfig() {
+      $('controlError').hidden = true;
       try {
-        const res = await fetch('/api/control/known_sources?days=7').then(r => r.json());
-        if (res.detail) throw new Error(typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
-        const existing = new Set(sourceRows.map(r => r.id));
-        for (const row of (res.from_events || [])) {
-          const id = row.source_id;
-          if (!id || existing.has(id)) continue;
-          sourceRows.push({ id, mode: 'shadow', percent: 0 });
-          existing.add(id);
+        const cfg = await fetch('/api/control/config').then((r) => r.json());
+        if (cfg.detail) {
+          throw new Error(
+            typeof cfg.detail === 'string' ? cfg.detail : JSON.stringify(cfg.detail));
         }
-        sourceRows.sort((a, b) => a.id.localeCompare(b.id));
-        renderSourceRows();
+        fillConfigForm(cfg.config || {});
+        await loadCoverage();
+        const n = Object.keys((cfg.config && cfg.config.sources) || {}).length;
+        const c = cfg.config || {};
+        if ($('cfgFanout')) {
+          $('cfgFanout').textContent =
+            `Подставлено из сохранённого конфига: default=${c.default_mode}/${c.default_percent}%, ` +
+            `overrides=${n}, max_shade=${c.max_shade}, min_wr_ratio=${c.min_wr_ratio}, ` +
+            `shade_step=${c.shade_step}, max_uplift=${c.max_uplift}.`;
+        }
       } catch (e) {
         $('controlError').hidden = false;
         $('controlError').textContent = String(e.message || e);
+      }
+    }
+
+    async function suggestSources() {
+      try {
+        // 1) Always re-load saved params into the form first.
+        const cfg = await fetch('/api/control/config').then((r) => r.json());
+        if (cfg.detail) {
+          throw new Error(
+            typeof cfg.detail === 'string' ? cfg.detail : JSON.stringify(cfg.detail));
+        }
+        fillConfigForm(cfg.config || {});
+
+        // 2) Refresh CH coverage (effective default vs overrides).
+        const res = await loadCoverage() ||
+          await fetch('/api/control/known_sources?days=7').then((r) => r.json());
+        if (res && res.detail) {
+          throw new Error(
+            typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
+        }
+
+        const d = defaultModePercent();
+        const existing = new Set(sourceRows.map((r) => (r.id || '').trim()).filter(Boolean));
+        // Sync mode/percent for existing overrides from saved config (already done via fill).
+        // Do NOT auto-add via_default into overrides — that would block default.
+        const via = (res && res.via_default) || [];
+        const over = (res && res.overrides) || [];
+        if ($('cfgFanout')) {
+          $('cfgFanout').textContent =
+            `Сохранённые параметры подставлены. ` +
+            `CH: через default ${via.length} src (${d.mode}/${d.percent}%), ` +
+            `overrides ${over.length}. ` +
+            (via.length
+              ? 'Src «через default» в таблицу не добавляем — так и задумано.'
+              : 'Все src из логов уже в overrides и перекрывают default.');
+        }
+        updateOverrideWarn();
+      } catch (e) {
+        $('controlError').hidden = false;
+        $('controlError').textContent = String(e.message || e);
+      }
+    }
+
+    function pruneRedundantOverrides() {
+      const d = defaultModePercent();
+      const before = sourceRows.length;
+      sourceRows = sourceRows.filter((r) => {
+        const id = (r.id || '').trim();
+        if (!id) return false;
+        // Keep only real exceptions vs current default fields.
+        return r.mode !== d.mode || Number(r.percent) !== Number(d.percent);
+      });
+      renderSourceRows();
+      updateOverrideWarn();
+      const removed = before - sourceRows.length;
+      if ($('cfgFanout')) {
+        $('cfgFanout').textContent = removed
+          ? `Убрано ${removed} overrides, совпадающих с default ${d.mode}/${d.percent}%. ` +
+            `Осталось ${sourceRows.length}. Нажмите «Сохранить и раскатить», чтобы применить.`
+          : `Нечего убирать: ни одна строка не совпадает с default ${d.mode}/${d.percent}%. ` +
+            `Если нужно, чтобы default действовал на src со shadow/0 — удалите эти строки вручную ` +
+            `или очистите таблицу и сохраните.`;
       }
     }
 
@@ -739,10 +923,16 @@
     $('btnEnable').onclick = () => postDisable(false);
     $('btnRefreshControl').onclick = loadControl;
     $('btnAddSource').onclick = () => {
-      sourceRows.push({ id: '', mode: 'shadow', percent: 10 });
+      const d = defaultModePercent();
+      sourceRows.push({ id: '', mode: d.mode, percent: d.percent || 100 });
       renderSourceRows();
+      updateOverrideWarn();
     };
+    $('btnReloadSaved').onclick = reloadSavedConfig;
     $('btnSuggestSources').onclick = suggestSources;
+    $('btnPruneOverrides').onclick = pruneRedundantOverrides;
+    $('defaultMode').onchange = updateOverrideWarn;
+    $('defaultPercent').onchange = updateOverrideWarn;
     $('btnSaveConfig').onclick = () => {
       const scope = $('cfgScope').value;
       const msg = scope === 'all'

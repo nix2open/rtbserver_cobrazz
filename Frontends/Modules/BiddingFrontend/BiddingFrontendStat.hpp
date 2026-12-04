@@ -12,6 +12,7 @@
 #include <Generics/MetricsProvider.hpp>
 #include <Generics/Values.hpp>
 #include "CampaignManagerTypes.hpp"
+#include "LatencyHistogram.hpp"
 
 namespace AdServer
 {
@@ -106,7 +107,20 @@ namespace AdServer
     add_endpoint_nobid_response(std::string_view path, std::string_view source) noexcept;
 
     void
+    observe_processing(
+      ProcessingOutcome outcome,
+      const Generics::Time& processing_time) noexcept;
+
+    void
+    observe_stage(
+      ProcessingStage stage,
+      const Generics::Time& stage_time) noexcept;
+
+    void
     append_endpoint_metrics(Generics::MetricsProvider::MetricArray& result) noexcept;
+
+    void
+    append_latency_metrics(Generics::MetricsProvider::MetricArray& result) noexcept;
 
     void
     add_selected_bid(unsigned long ccg_id) noexcept;
@@ -324,6 +338,11 @@ namespace AdServer
     static constexpr std::size_t ENDPOINT_SHARDS_SIZE = 16;
 
     std::array<EndpointShard, ENDPOINT_SHARDS_SIZE> endpoint_shards_;
+
+    std::array<LatencyHistogram, static_cast<std::size_t>(ProcessingOutcome::Count)>
+      processing_latency_{};
+    std::array<LatencyHistogram, static_cast<std::size_t>(ProcessingStage::Count)>
+      stage_latency_{};
 
     EndpointShard&
     endpoint_shard_(std::string_view path, std::string_view source) noexcept;

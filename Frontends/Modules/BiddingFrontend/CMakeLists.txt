@@ -10,6 +10,7 @@ add_library(BiddingFrontend SHARED
   BidPrice.cpp
   BiddingFrontend.cpp
   BiddingFrontendStat.cpp
+  LatencyHistogram.cpp
   BidRequestState.cpp
   AdfoxHeaderBiddingRequestState.cpp
   OpenRtbBidRequestState.cpp

@@ -6,6 +6,7 @@
 #include <Generics/Singleton.hpp>
 #include <Generics/Rand.hpp>
 #include <Generics/BitAlgs.hpp>
+#include <Generics/Timer.hpp>
 #include <Commons/DecimalUtils.hpp>
 #include <Commons/FastJsonParser.hpp>
 #include <ProfilingCommons/FileReader.hpp>
@@ -1246,7 +1247,17 @@ namespace AdServer::CampaignSvcs::CTR
   CTRProviderImpl::CalculationContext::get_ctr(const Creative* creative) const
     /*throw(Overflow)*/
   {
-    return get_ctr_(creative, 0).first;
+    Generics::Timer timer;
+    timer.start();
+    const auto result = get_ctr_(creative, 0).first;
+    timer.stop();
+    if (calculation_->request_params_ && calculation_->request_params_->ctr_time_us_sink)
+    {
+      calculation_->request_params_->ctr_time_us_sink->fetch_add(
+        timer.elapsed_time().microseconds(),
+        std::memory_order_relaxed);
+    }
+    return result;
   }
 
   void

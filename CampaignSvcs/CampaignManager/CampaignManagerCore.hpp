@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 #include <set>
 #include <string_view>
@@ -656,6 +657,12 @@ namespace AdServer::CampaignSvcs
       unsigned long preview_ccid = 0;
 
       LogAdRequest log_request;
+
+      // Per-request CTR/auction timing sinks (shared so GetAdRequest stays movable).
+      std::shared_ptr<std::atomic<long long>> ctr_time_us =
+        std::make_shared<std::atomic<long long>>(0);
+      std::shared_ptr<std::atomic<long long>> auction_time_us =
+        std::make_shared<std::atomic<long long>>(0);
     };
 
     struct CreativeSelectDebugResult
@@ -796,6 +803,8 @@ namespace AdServer::CampaignSvcs
       std::string hostname;
       std::vector<GetAdSlotResult> ad_slots;
       Generics::Time process_time;
+      Generics::Time ctr_time;
+      Generics::Time auction_time;
       GetAdDebugResult debug_info;
     };
 

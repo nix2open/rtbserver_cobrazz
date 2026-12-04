@@ -2163,6 +2163,8 @@ namespace AdServer::CampaignSvcs
 
       response.set_hostname(result.hostname);
       response.mutable_request_result()->set_process_time(pack_time(result.process_time));
+      response.mutable_request_result()->set_ctr_time(pack_time(result.ctr_time));
+      response.mutable_request_result()->set_auction_time(pack_time(result.auction_time));
       auto* debug_info = response.mutable_request_result()->mutable_debug_info();
       debug_info->set_colo_id(result.debug_info.colo_id);
       pack_ids(result.debug_info.geo_channels, debug_info->mutable_geo_channels());

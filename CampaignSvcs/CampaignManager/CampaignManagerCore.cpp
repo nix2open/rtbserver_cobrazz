@@ -3558,9 +3558,9 @@ namespace AdServer::CampaignSvcs
         }
       }
       campaign_select_params.ctr_time_us_sink =
-        core_request_params.ctr_time_us ? core_request_params.ctr_time_us.get() : nullptr;
-      const long long ctr_before = core_request_params.ctr_time_us ?
-        core_request_params.ctr_time_us->load(std::memory_order_relaxed) : 0;
+        request_params.ctr_time_us ? request_params.ctr_time_us.get() : nullptr;
+      const long long ctr_before = request_params.ctr_time_us ?
+        request_params.ctr_time_us->load(std::memory_order_relaxed) : 0;
       Generics::Timer auction_timer;
       auction_timer.start();
       campaign_selector.select_campaigns(
@@ -3574,12 +3574,12 @@ namespace AdServer::CampaignSvcs
         weighted_campaign,
         select_result);
       auction_timer.stop();
-      if (core_request_params.auction_time_us)
+      if (request_params.auction_time_us)
       {
-        const long long ctr_delta = core_request_params.ctr_time_us ?
-          (core_request_params.ctr_time_us->load(std::memory_order_relaxed) - ctr_before) : 0;
+        const long long ctr_delta = request_params.ctr_time_us ?
+          (request_params.ctr_time_us->load(std::memory_order_relaxed) - ctr_before) : 0;
         const long long wall_us = auction_timer.elapsed_time().microseconds();
-        core_request_params.auction_time_us->fetch_add(
+        request_params.auction_time_us->fetch_add(
           wall_us > ctr_delta ? wall_us - ctr_delta : 0,
           std::memory_order_relaxed);
       }

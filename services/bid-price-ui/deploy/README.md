@@ -39,7 +39,9 @@ curl -sS http://127.0.0.1:3091/api/health
   - **расписание давления** (`schedule`): peak 00–09 MSK, catchup по `daily_fill_ratio`
   - таблица **исключений** (`sources`) + покрытие из ClickHouse (`/api/control/known_sources`)
 - OpenAPI: `/docs` (Swagger UI), `/redoc`, `/openapi.json`, catalog `/api/control/knobs`
-- область: **canary** (`adfe103`) или **все FE**
+- область по умолчанию: **все FE** (canary — только явный выбор)
+- после записи: **readback + digest** на каждом хосте, один retry при fail/mismatch
+- UI показывает drift фермы vs локальное зеркало; кнопка «Выровнять overrides под default»
 - локальное зеркало: `/opt/bid-price-ui/state/`
 
 SSH на FE: ключ `FE_SSH_KEY` (копия `strategy_diag_adfe` в

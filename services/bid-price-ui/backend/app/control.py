@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
 import subprocess
 import tempfile
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +28,7 @@ class HostResult:
   disabled: bool | None = None
   config: dict[str, Any] | None = None
   error: str | None = None
+  matched: bool | None = None
 
 
 def default_config() -> dict[str, Any]:
@@ -45,6 +48,22 @@ def default_config() -> dict[str, Any]:
     "shade_step": DEFAULT_SHADE_STEP,
     "sources": {},
   }
+
+
+def config_digest(config: dict[str, Any] | None) -> str | None:
+  """Stable digest of normalized config JSON (order-independent)."""
+  if config is None:
+    return None
+  canonical = json.dumps(
+    config, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+  return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def configs_match(
+  left: dict[str, Any] | None, right: dict[str, Any] | None) -> bool:
+  if left is None or right is None:
+    return left is right
+  return config_digest(left) == config_digest(right)
 
 
 def validate_config(raw: Any) -> dict[str, Any]:
@@ -218,13 +237,14 @@ def push_config_host(settings: Settings, host: str, config: dict[str, Any]) -> H
   with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as fh:
     fh.write(text)
     local_tmp = fh.name
-  remote_tmp = f"/tmp/bid_price.json.{os.getpid()}"
+  # Unique per call — parallel fan-out shares one PID.
+  remote_tmp = f"/tmp/bid_price.json.{os.getpid()}.{uuid.uuid4().hex}"
   try:
     scp = _scp_base(settings) + [local_tmp, f"root@{host}:{remote_tmp}"]
     proc = _run(scp, timeout=settings.fe_ssh_timeout_sec + 10)
     if proc.returncode != 0:
       err = (proc.stderr or proc.stdout or f"scp exit {proc.returncode}").strip()
-      return HostResult(host=host, ok=False, error=err[:400])
+      return HostResult(host=host, ok=False, error=err[:400], matched=False)
     install = (
       f"mkdir -p /opt/foros/server/etc && "
       f"mv -f {shlex.quote(remote_tmp)} {shlex.quote(REMOTE_CONFIG)} && "
@@ -236,12 +256,36 @@ def push_config_host(settings: Settings, host: str, config: dict[str, Any]) -> H
     )
     if proc2.returncode != 0:
       err = (proc2.stderr or proc2.stdout or f"install exit {proc2.returncode}").strip()
-      return HostResult(host=host, ok=False, error=err[:400])
-    return HostResult(host=host, ok=True, config=config)
+      return HostResult(host=host, ok=False, error=err[:400], matched=False)
+    # Read back and refuse silent drift (partial/stale write).
+    probe = probe_host(settings, host)
+    if not probe.ok:
+      return HostResult(
+        host=host,
+        ok=False,
+        matched=False,
+        error=f"push ok, probe failed: {probe.error}",
+      )
+    if not configs_match(probe.config, config):
+      return HostResult(
+        host=host,
+        ok=False,
+        disabled=probe.disabled,
+        config=probe.config,
+        matched=False,
+        error="push ok, remote config mismatch after readback",
+      )
+    return HostResult(
+      host=host,
+      ok=True,
+      disabled=probe.disabled,
+      config=probe.config,
+      matched=True,
+    )
   except subprocess.TimeoutExpired:
-    return HostResult(host=host, ok=False, error="ssh/scp timeout")
+    return HostResult(host=host, ok=False, error="ssh/scp timeout", matched=False)
   except Exception as exc:
-    return HostResult(host=host, ok=False, error=str(exc))
+    return HostResult(host=host, ok=False, error=str(exc), matched=False)
   finally:
     try:
       os.unlink(local_tmp)
@@ -291,39 +335,73 @@ def _fanout(
   return results
 
 
+def _merge_host_results(
+  primary: list[HostResult], retry: list[HostResult]) -> list[HostResult]:
+  by_host = {r.host: r for r in primary}
+  for r in retry:
+    by_host[r.host] = r
+  return sorted(by_host.values(), key=lambda r: r.host)
+
+
+def _fanout_summary(results: list[HostResult]) -> dict[str, Any]:
+  ok = sum(1 for r in results if r.ok)
+  matched = sum(1 for r in results if r.matched)
+  mismatched = sum(1 for r in results if r.matched is False)
+  return {
+    "total": len(results),
+    "ok": ok,
+    "failed": len(results) - ok,
+    "verified": matched,
+    "mismatched": mismatched,
+  }
+
+
 def status(settings: Settings, scope: Scope = "all") -> dict[str, Any]:
   hosts = hosts_for_scope(settings, scope)
   probed = _fanout(settings, hosts, lambda h: probe_host(settings, h))
   local_cfg = read_local_config(settings)
   local_disabled = read_local_disabled(settings)
+  local_digest = config_digest(local_cfg)
   ok_hosts = [r for r in probed if r.ok]
   disabled_true = sum(1 for r in ok_hosts if r.disabled)
   disabled_false = sum(1 for r in ok_hosts if r.disabled is False)
+  matched = 0
+  drifted = 0
+  host_rows: list[dict[str, Any]] = []
+  for r in probed:
+    is_matched = configs_match(r.config, local_cfg) if r.ok else None
+    if is_matched is True:
+      matched += 1
+    elif is_matched is False:
+      drifted += 1
+    host_rows.append({
+      "host": r.host,
+      "ok": r.ok,
+      "disabled": r.disabled,
+      "config": r.config,
+      "error": r.error,
+      "matched": is_matched,
+      "digest": config_digest(r.config) if r.ok else None,
+    })
   return {
     "local": {
       "config": local_cfg,
       "disabled": local_disabled,
       "config_path": settings.config_local_path,
       "disable_path": settings.disable_local_path,
+      "digest": local_digest,
     },
     "canary": settings.fe_canary,
     "scope": scope,
-    "hosts": [
-      {
-        "host": r.host,
-        "ok": r.ok,
-        "disabled": r.disabled,
-        "config": r.config,
-        "error": r.error,
-      }
-      for r in probed
-    ],
+    "hosts": host_rows,
     "summary": {
       "total": len(probed),
       "ok": len(ok_hosts),
       "failed": len(probed) - len(ok_hosts),
       "disabled": disabled_true,
       "enabled": disabled_false,
+      "matched": matched,
+      "drifted": drifted,
     },
   }
 
@@ -337,17 +415,26 @@ def apply_config(
   write_local_config(settings, cfg)
   hosts = hosts_for_scope(settings, scope)
   results = _fanout(settings, hosts, lambda h: push_config_host(settings, h, cfg))
+  failed_hosts = [r.host for r in results if not r.ok]
+  if failed_hosts:
+    retry = _fanout(
+      settings, failed_hosts, lambda h: push_config_host(settings, h, cfg))
+    results = _merge_host_results(results, retry)
+  summary = _fanout_summary(results)
   return {
     "config": cfg,
     "scope": scope,
+    "digest": config_digest(cfg),
     "hosts": [
-      {"host": r.host, "ok": r.ok, "error": r.error} for r in results
+      {
+        "host": r.host,
+        "ok": r.ok,
+        "error": r.error,
+        "matched": r.matched,
+      }
+      for r in results
     ],
-    "summary": {
-      "total": len(results),
-      "ok": sum(1 for r in results if r.ok),
-      "failed": sum(1 for r in results if not r.ok),
-    },
+    "summary": summary,
   }
 
 
@@ -359,6 +446,14 @@ def apply_disable(
   write_local_disabled(settings, disabled)
   hosts = hosts_for_scope(settings, scope)
   results = _fanout(settings, hosts, lambda h: set_disable_host(settings, h, disabled))
+  failed_hosts = [r.host for r in results if not r.ok]
+  if failed_hosts:
+    retry = _fanout(
+      settings,
+      failed_hosts,
+      lambda h: set_disable_host(settings, h, disabled),
+    )
+    results = _merge_host_results(results, retry)
   return {
     "disabled": disabled,
     "scope": scope,

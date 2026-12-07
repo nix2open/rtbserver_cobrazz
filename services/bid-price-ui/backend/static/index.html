@@ -283,8 +283,8 @@
           </label>
           <label>Применить к
             <select id="cfgScope">
-              <option value="canary">canary (adfe103)</option>
-              <option value="all">всем FE</option>
+              <option value="all" selected>всем FE</option>
+              <option value="canary">только canary (adfe103)</option>
             </select>
           </label>
         </div>
@@ -385,6 +385,7 @@
           <button id="btnReloadSaved" class="secondary" type="button">Подставить сохранённые</button>
           <button id="btnSuggestSources" class="secondary" type="button">Обновить список из CH</button>
           <button id="btnPruneOverrides" class="secondary" type="button">Убрать лишние (= default)</button>
+          <button id="btnSyncOverrides" class="secondary" type="button">Выровнять overrides под default</button>
           <button id="btnSaveConfig" type="button">Сохранить и раскатить</button>
         </div>
         <div id="cfgFanout" class="fanout" style="margin-top:12px"></div>
@@ -392,6 +393,7 @@
 
       <div class="panel">
         <h2 style="color:var(--text)">Состояние FE</h2>
+        <div id="farmDrift" class="note" hidden></div>
         <div id="hostTable"></div>
       </div>
     </section>
@@ -805,12 +807,35 @@
       const s = res.summary || {};
       const lines = [
         `область=${res.scope || ''} ок=${s.ok || 0}/${s.total || 0}` +
-          (s.failed ? ` ошибок=${s.failed}` : ''),
+          (s.failed ? ` ошибок=${s.failed}` : '') +
+          (s.verified != null ? ` verified=${s.verified}` : '') +
+          (s.mismatched ? ` mismatch=${s.mismatched}` : '') +
+          (res.digest ? ` digest=${String(res.digest).slice(0, 12)}` : ''),
       ];
       for (const h of (res.hosts || [])) {
-        lines.push(`${h.ok ? 'OK' : 'FAIL'}  ${h.host}${h.error ? '  ' + h.error : ''}`);
+        const mark = h.ok ? (h.matched === false ? 'DRIFT' : 'OK') : 'FAIL';
+        lines.push(`${mark}  ${h.host}${h.error ? '  ' + h.error : ''}`);
       }
       return lines.join('\n');
+    }
+
+    function syncOverridesToDefault() {
+      const d = defaultModePercent();
+      for (const r of sourceRows) {
+        r.mode = d.mode;
+        r.percent = Number(d.percent) || 0;
+      }
+      renderSourceRows();
+      updateOverrideWarn();
+    }
+
+    function blockingOverrides() {
+      const d = defaultModePercent();
+      return sourceRows.filter((r) => {
+        const id = (r.id || '').trim();
+        if (!id) return false;
+        return r.mode !== d.mode || Number(r.percent) !== Number(d.percent);
+      });
     }
 
     async function loadControl() {
@@ -832,22 +857,49 @@
             (sum.disabled != null ? `, FE выкл.=${sum.disabled}/${sum.ok}` : '') + `)`
           : `Сейчас: <strong class="off">включён</strong> (disable снят` +
             (sum.enabled != null ? `, FE вкл.=${sum.enabled}/${sum.ok}` : '') + `)`;
+        const driftEl = $('farmDrift');
+        if (driftEl) {
+          if (sum.drifted) {
+            driftEl.hidden = false;
+            driftEl.textContent =
+              `Дрейф фермы: ${sum.drifted}/${sum.ok || 0} FE отличаются от зеркала UI` +
+              (st.local && st.local.digest
+                ? ` (digest=${String(st.local.digest).slice(0, 12)})`
+                : '') +
+              '. Пересохраните с областью «всем FE».';
+          } else if (sum.matched != null && sum.ok) {
+            driftEl.hidden = false;
+            driftEl.textContent =
+              `Ферма выровнена: ${sum.matched}/${sum.ok} FE совпадают с UI` +
+              (st.local && st.local.digest
+                ? ` (digest=${String(st.local.digest).slice(0, 12)})`
+                : '') + '.';
+          } else {
+            driftEl.hidden = true;
+          }
+        }
         const hosts = st.hosts || [];
         if (!hosts.length) {
           $('hostTable').innerHTML = `<div class="empty">нет данных о хостах</div>`;
         } else {
           $('hostTable').innerHTML = `<table><thead><tr>
-            <th>хост</th><th>ssh</th><th>disable</th><th>overrides</th><th>default</th><th>ошибка</th>
+            <th>хост</th><th>ssh</th><th>match</th><th>disable</th><th>% src</th><th>default</th><th>ошибка</th>
           </tr></thead><tbody>${hosts.map(h => {
-            const src = h.config && h.config.sources ? Object.keys(h.config.sources).join(', ') : '—';
+            const srcMap = (h.config && h.config.sources) || {};
+            const perc = Object.values(srcMap).map(v => v && v.percent);
+            const percTxt = perc.length
+              ? [...new Set(perc)].sort((a, b) => a - b).join('/')
+              : '—';
             const def = h.config
               ? `${h.config.default_mode}/${h.config.default_percent}%`
               : '—';
+            const match = !h.ok ? '—' : (h.matched ? 'yes' : 'DRIFT');
             return `<tr>
               <td>${h.host}</td>
               <td>${h.ok ? 'ok' : 'fail'}</td>
+              <td>${match}</td>
               <td>${h.ok ? (h.disabled ? 'ON' : 'off') : '—'}</td>
-              <td>${src}</td>
+              <td>${percTxt}</td>
               <td>${def}</td>
               <td>${h.error || ''}</td>
             </tr>`;
@@ -881,7 +933,7 @@
 
     async function saveConfig() {
       $('controlError').hidden = true;
-      $('cfgFanout').textContent = 'Сохраняю…';
+      $('cfgFanout').textContent = 'Сохраняю и проверяю readback на FE…';
       const config = collectConfig();
       try {
         const res = await fetch('/api/control/config', {
@@ -892,6 +944,14 @@
         if (res.detail) throw new Error(typeof res.detail === 'string' ? res.detail : JSON.stringify(res.detail));
         $('cfgFanout').textContent = formatFanout(res);
         fillConfigForm(res.config || config);
+        const s = res.summary || {};
+        if (s.failed) {
+          $('controlError').hidden = false;
+          $('controlError').textContent =
+            `Раскатка неполная: ok=${s.ok}/${s.total}, failed=${s.failed}` +
+            (s.mismatched ? `, mismatch=${s.mismatched}` : '') +
+            '. См. список хостов ниже.';
+        }
         await loadControl();
       } catch (e) {
         $('controlError').hidden = false;
@@ -1006,13 +1066,32 @@
     $('btnReloadSaved').onclick = reloadSavedConfig;
     $('btnSuggestSources').onclick = suggestSources;
     $('btnPruneOverrides').onclick = pruneRedundantOverrides;
+    $('btnSyncOverrides').onclick = () => {
+      syncOverridesToDefault();
+      if ($('cfgFanout')) {
+        const d = defaultModePercent();
+        $('cfgFanout').textContent =
+          `Overrides выровнены под default ${d.mode}/${d.percent}% (ещё не раскатано).`;
+      }
+    };
     $('defaultMode').onchange = updateOverrideWarn;
     $('defaultPercent').onchange = updateOverrideWarn;
     $('btnSaveConfig').onclick = () => {
       const scope = $('cfgScope').value;
+      const blocking = blockingOverrides();
+      const d = defaultModePercent();
+      if (blocking.length) {
+        const ids = blocking.map((r) => r.id).slice(0, 8).join(', ') +
+          (blocking.length > 8 ? `… (+${blocking.length - 8})` : '');
+        const sync = confirm(
+          `${blocking.length} override(s) отличаются от default ${d.mode}/${d.percent}%: ${ids}.\n\n` +
+          `OK = выровнять их под default и раскатить\n` +
+          `Cancel = раскатить как есть (на FE уйдёт % из таблицы, не default)`);
+        if (sync) syncOverridesToDefault();
+      }
       const msg = scope === 'all'
-        ? 'Раскатить конфиг на ВСЕ FE?'
-        : 'Применить конфиг только на canary (adfe103)?';
+        ? 'Раскатить конфиг на ВСЕ FE? После записи будет readback-проверка на каждом хосте.'
+        : 'Применить конфиг ТОЛЬКО на canary (adfe103)? Остальная ферма не изменится.';
       if (!confirm(msg)) return;
       saveConfig();
     };

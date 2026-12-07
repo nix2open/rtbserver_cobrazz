@@ -21,6 +21,7 @@
 #include <LogCommons/LogHolder.hpp>
 
 #include "BidPrice.hpp"
+#include "SrcQps.hpp"
 
 namespace AdServer::Bidding
 {
@@ -160,6 +161,12 @@ namespace AdServer::Bidding
       return bid_price_;
     }
 
+    SrcQps::Controller&
+    src_qps() noexcept
+    {
+      return src_qps_;
+    }
+
   protected:
     virtual
     ~BiddingFrontendLogger() noexcept = default;
@@ -207,6 +214,7 @@ namespace AdServer::Bidding
     InventoryLogHolder_var inventory_logger_;
     BidPriceLogHolder_var bid_price_logger_;
     BidPrice::Controller bid_price_;
+    SrcQps::Controller src_qps_;
     float inventory_sample_rate_;
     // Cached on flush (~Geo period). Never read files on the bid hot path.
     std::atomic<float> inventory_effective_rate_;

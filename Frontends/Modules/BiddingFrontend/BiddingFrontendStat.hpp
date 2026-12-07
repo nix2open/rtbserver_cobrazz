@@ -107,6 +107,15 @@ namespace AdServer
     add_endpoint_nobid_response(std::string_view path, std::string_view source) noexcept;
 
     void
+    add_src_qps_ingress(std::string_view path, std::string_view source) noexcept;
+
+    void
+    add_src_qps_admitted(std::string_view path, std::string_view source) noexcept;
+
+    void
+    add_src_qps_limited(std::string_view path, std::string_view source) noexcept;
+
+    void
     observe_processing(
       ProcessingOutcome outcome,
       const Generics::Time& processing_time) noexcept;
@@ -324,6 +333,9 @@ namespace AdServer
       unsigned long skip = 0;
       unsigned long bid_responses = 0;
       unsigned long nobid_responses = 0;
+      unsigned long src_qps_ingress = 0;
+      unsigned long src_qps_admitted = 0;
+      unsigned long src_qps_limited = 0;
     };
 
     using EndpointFunnelMap =

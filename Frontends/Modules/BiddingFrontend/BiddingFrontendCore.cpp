@@ -948,6 +948,13 @@ namespace AdServer::Bidding
       &bidding_frontend_logger_->bid_price() : nullptr;
   }
 
+  SrcQps::Controller*
+  BiddingFrontendCore::src_qps() noexcept
+  {
+    return bidding_frontend_logger_.in() ?
+      &bidding_frontend_logger_->src_qps() : nullptr;
+  }
+
   unsigned long
   BiddingFrontendCore::reset_reached_max_pending_tasks() noexcept
   {
@@ -1072,6 +1079,52 @@ namespace AdServer::Bidding
 
       request_task->set_metrics_path(metrics_path);
       request_task->init_debug_info();
+
+      std::string_view src_for_qps;
+      for (const auto& param : request.params())
+      {
+        if (param.name == Request::Context::SOURCE_ID)
+        {
+          src_for_qps = std::string_view(param.value.data(), param.value.size());
+          break;
+        }
+      }
+      const std::string_view src_metric =
+        src_for_qps.empty() ? std::string_view(SrcQps::UNKNOWN_SOURCE) : src_for_qps;
+
+      if (stats_.in())
+      {
+        stats_->add_src_qps_ingress(metrics_path, src_metric);
+      }
+
+      SrcQps::Controller* src_qps_ctl = src_qps();
+      if (src_qps_ctl != nullptr && src_qps_ctl->active())
+      {
+        const unsigned long pending_now =
+          static_cast<unsigned long>(bid_task_count_.exchange_and_add(0));
+        const SrcQps::AdmitResult admit = src_qps_ctl->try_admit(
+          src_metric,
+          pending_now,
+          max_pending_tasks_);
+        if (!admit.ok)
+        {
+          if (stats_.in())
+          {
+            stats_->add_skipped();
+            stats_->add_src_qps_limited(metrics_path, src_metric);
+            stats_->add_endpoint_request(metrics_path, src_metric);
+            stats_->add_endpoint_skip(metrics_path, src_metric);
+          }
+          request_task->write_interrupted_empty_response(
+            String::SubString(SrcQps::limit_reason_to_string(admit.reason)));
+          return;
+        }
+      }
+
+      if (stats_.in())
+      {
+        stats_->add_src_qps_admitted(metrics_path, src_metric);
+      }
 
       if (skip_by_process_coef(resolve_process_coef_(start_process_time)))
       {

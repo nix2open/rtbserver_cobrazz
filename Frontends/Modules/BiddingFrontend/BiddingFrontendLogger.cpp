@@ -256,6 +256,7 @@ namespace AdServer::Bidding
 
     reload_inventory_controls_();
     bid_price_.reload();
+    src_qps_.reload();
 
     add_child_object(scheduler_.in());
     add_child_object(task_runner_.in());
@@ -520,6 +521,7 @@ namespace AdServer::Bidding
     {
       reload_inventory_controls_();
       bid_price_.reload();
+      src_qps_.reload();
 
       const Generics::Time now = Generics::Time::get_time_of_day();
       const Generics::Time geo_next = geo_logger_->flush_if_required(now);

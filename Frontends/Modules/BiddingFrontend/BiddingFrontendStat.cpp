@@ -343,6 +343,30 @@ namespace AdServer
   }
 
   void
+  StatHolder::add_src_qps_ingress(std::string_view path, std::string_view source) noexcept
+  {
+    auto& shard = endpoint_shard_(path, source);
+    std::lock_guard lock(shard.lock);
+    ++endpoint_funnel_(shard, path, source).src_qps_ingress;
+  }
+
+  void
+  StatHolder::add_src_qps_admitted(std::string_view path, std::string_view source) noexcept
+  {
+    auto& shard = endpoint_shard_(path, source);
+    std::lock_guard lock(shard.lock);
+    ++endpoint_funnel_(shard, path, source).src_qps_admitted;
+  }
+
+  void
+  StatHolder::add_src_qps_limited(std::string_view path, std::string_view source) noexcept
+  {
+    auto& shard = endpoint_shard_(path, source);
+    std::lock_guard lock(shard.lock);
+    ++endpoint_funnel_(shard, path, source).src_qps_limited;
+  }
+
+  void
   StatHolder::observe_processing(
     ProcessingOutcome outcome,
     const Generics::Time& processing_time) noexcept
@@ -383,10 +407,13 @@ namespace AdServer
         dst.skip += funnel.skip;
         dst.bid_responses += funnel.bid_responses;
         dst.nobid_responses += funnel.nobid_responses;
+        dst.src_qps_ingress += funnel.src_qps_ingress;
+        dst.src_qps_admitted += funnel.src_qps_admitted;
+        dst.src_qps_limited += funnel.src_qps_limited;
       }
     }
 
-    result.reserve(result.size() + merged.size() * 6);
+    result.reserve(result.size() + merged.size() * 9);
     for (const auto& [key, funnel] : merged)
     {
       result.emplace_back(
@@ -407,6 +434,15 @@ namespace AdServer
       result.emplace_back(
         make_endpoint_metric_name_("rtb_nobid_responses_total", key.path, key.source),
         static_cast<long>(funnel.nobid_responses));
+      result.emplace_back(
+        make_endpoint_metric_name_("rtb_src_qps_ingress_total", key.path, key.source),
+        static_cast<long>(funnel.src_qps_ingress));
+      result.emplace_back(
+        make_endpoint_metric_name_("rtb_src_qps_admitted_total", key.path, key.source),
+        static_cast<long>(funnel.src_qps_admitted));
+      result.emplace_back(
+        make_endpoint_metric_name_("rtb_src_qps_limited_total", key.path, key.source),
+        static_cast<long>(funnel.src_qps_limited));
     }
   }
 

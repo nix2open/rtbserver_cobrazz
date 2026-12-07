@@ -205,6 +205,9 @@ namespace AdServer::Bidding
     BidPrice::Controller*
     bid_price() noexcept;
 
+    SrcQps::Controller*
+    src_qps() noexcept;
+
     Logging::Logger*
     logger() noexcept
     {

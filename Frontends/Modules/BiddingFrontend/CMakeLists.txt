@@ -8,6 +8,7 @@ add_library(BiddingFrontend SHARED
   AdfoxRequestInfoFiller.cpp
   BiddingFrontendLogger.cpp
   BidPrice.cpp
+  SrcQps.cpp
   BiddingFrontend.cpp
   BiddingFrontendStat.cpp
   LatencyHistogram.cpp

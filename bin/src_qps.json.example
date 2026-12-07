@@ -1,0 +1,10 @@
+{
+  "enabled": false,
+  "default_max_qps": 500,
+  "default_priority": 0,
+  "soft_pending_ratio": 0.7,
+  "sources": {
+    "good": { "max_qps": 2000, "priority": 10 },
+    "bad": { "max_qps": 100, "priority": 0 }
+  }
+}

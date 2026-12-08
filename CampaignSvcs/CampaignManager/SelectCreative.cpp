@@ -79,6 +79,7 @@ namespace AdServer::CampaignSvcs
     select_params.campaign = campaign_candidate;
     select_params.creative = creative_candidate;
     select_params.ecpm_bid = weighted_campaign.ecpm;
+    select_params.pub_payout_ecpm = weighted_campaign.ecpm;
     select_params.ecpm = weighted_campaign.ecpm;
     select_params.ctr = weighted_campaign.ctr;
     select_params.conv_rate = weighted_campaign.conv_rate;
@@ -193,6 +194,7 @@ namespace AdServer::CampaignSvcs
       select_params.campaign_keyword = kw_it->campaign_keyword;
 
       select_params.ecpm_bid = kw_it->actual_ecpm;
+      select_params.pub_payout_ecpm = kw_it->actual_ecpm;
       select_params.ecpm = kw_it->ecpm;
       select_params.ctr = kw_it->ctr;
       select_params.conv_rate = kw_it->conv_rate;

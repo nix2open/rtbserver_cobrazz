@@ -628,7 +628,8 @@ namespace AdServer::CampaignSvcs
         ad_info.ecpm_bid = cs_data->ecpm_bid;
         ad_info.ecpm = cs_data->ecpm; // max ecpm bid
 
-        // external_ecpm_bid : will be used as bid_..._amount (SiteReferrerStats)
+        // external_ecpm_bid → Request.ecpm = pub_payout (campaign bid before
+        // BidCost shade and before cost_coef). BidCost/wire use ecpm_bid / pub_revenue.
         if (ad_slot_context.pub_imp_revenue.present())
         {
           ad_info.external_ecpm_bid = RevenueDecimal::mul(
@@ -643,8 +644,11 @@ namespace AdServer::CampaignSvcs
         }
         else
         {
+          const RevenueDecimal payout_ecpm =
+            cs_data->pub_payout_ecpm != RevenueDecimal::ZERO ?
+              cs_data->pub_payout_ecpm : cs_data->ecpm_bid;
           ad_info.external_ecpm_bid =
-            tag->site->account->currency->from_system_currency(cs_data->ecpm_bid);
+            tag->site->account->currency->from_system_currency(payout_ecpm);
         }
 
         const RevenueDecimal orig_self_service_commission =

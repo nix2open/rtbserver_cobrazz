@@ -74,7 +74,14 @@ request_out_logger_test(const char* tmp_dir)
   RequestInfo request_info(req_id);
   request_info.user_status = 'I';
   request_info.pub_floor_cost = RevenueDecimal::ZERO;
-  request_info.pub_bid_cost = RevenueDecimal::ZERO;
+  // pub_bid_cost = campaign pub_payout; bid_cost = wire after coef→BidCost.
+  // After strip, actual_pub_payout / BidCostStat imp use (pub_rev+pub_comm)×(1+coef).
+  request_info.pub_bid_cost = RevenueDecimal("0.50");
+  request_info.bid_cost = RevenueDecimal("0.60"); // wire = 0.50×1.2
+  request_info.pub_cost_coef = RevenueDecimal("0.20");
+  // Stripped pub revenue as after impression strip (wire / 1.2).
+  request_info.pub_revenue.impression = RevenueDecimal("0.50");
+  request_info.pub_comm_revenue.impression = RevenueDecimal::ZERO;
   request_info.adv_revenue.currency_rate = RevenueDecimal(1);
   request_info.pub_revenue.currency_rate = RevenueDecimal(1);
   request_info.isp_revenue.currency_rate = RevenueDecimal(1);

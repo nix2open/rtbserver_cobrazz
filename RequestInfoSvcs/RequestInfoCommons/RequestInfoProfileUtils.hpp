@@ -63,6 +63,7 @@ namespace AdServer::RequestInfoSvcs
       Table::Column("pub_revenue", Table::Column::TEXT),
       Table::Column("pub_comm_revenue", Table::Column::TEXT),
       Table::Column("pub_bid_cost", Table::Column::TEXT),
+      Table::Column("bid_cost", Table::Column::TEXT),
       Table::Column("pub_floor_cost", Table::Column::TEXT),
       Table::Column("pub_currency_rate", Table::Column::TEXT),
 
@@ -262,6 +263,7 @@ namespace AdServer::RequestInfoSvcs
     row.add_field(print_revenue_reader(reader.pub_revenue()));
     row.add_field(print_revenue_reader(reader.pub_comm_revenue()));
     row.add_field(reader.pub_bid_cost());
+    row.add_field(reader.bid_cost());
     row.add_field(reader.pub_floor_cost());
     row.add_field(reader.pub_currency_rate());
 

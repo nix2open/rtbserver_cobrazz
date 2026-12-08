@@ -55,6 +55,15 @@ namespace
     res_rev.click = rev.click_revenue;
     res_rev.action = rev.action_revenue;
   }
+
+  // Request.pub_revenue is wire gross (after coef→BidCost). Same scale BidCost saw.
+  AdServer::CampaignSvcs::RevenueDecimal
+  bid_cost_from_pub_revenue(
+    const AdServer::CampaignSvcs::RevenueDecimal& pub_impression,
+    const AdServer::CampaignSvcs::RevenueDecimal& pub_comm_impression)
+  {
+    return pub_impression + pub_comm_impression;
+  }
 }
 
 namespace AdServer::RequestInfoSvcs
@@ -608,11 +617,16 @@ namespace AdServer::RequestInfoSvcs
 
       fill_revenue_block(req.pub_revenue(), request_info.pub_revenue);
       request_info.pub_revenue.currency_rate = req.pub_currency_rate();
-      request_info.pub_bid_cost = RevenueDecimal::div(
-        req.ecpm(), AdServer::CampaignSvcs::ECPM_FACTOR);
       request_info.pub_floor_cost = req.floor_cost();
       fill_revenue_block(req.pub_comm_revenue(), request_info.pub_comm_revenue);
       request_info.pub_commission = req.pub_commission();
+      // pub_bid_cost = pub_payout (campaign, before coef and BidCost).
+      request_info.pub_bid_cost = RevenueDecimal::div(
+        req.ecpm(), AdServer::CampaignSvcs::ECPM_FACTOR);
+      // bid_cost = wire after coef→BidCost (same scale BidCost saw / BidCostStat).
+      request_info.bid_cost = bid_cost_from_pub_revenue(
+        request_info.pub_revenue.impression,
+        request_info.pub_comm_revenue.impression);
 
       fill_revenue_block(req.isp_revenue(), request_info.isp_revenue);
       request_info.isp_revenue.currency_rate = req.isp_currency_rate();
@@ -764,11 +778,16 @@ namespace AdServer::RequestInfoSvcs
 
       fill_revenue_block(req.pub_revenue(), request_info.pub_revenue);
       request_info.pub_revenue.currency_rate = req.pub_currency_rate();
-      request_info.pub_bid_cost = RevenueDecimal::div(
-        req.ecpm(), AdServer::CampaignSvcs::ECPM_FACTOR);
       request_info.pub_floor_cost = req.floor_cost();
       fill_revenue_block(req.pub_comm_revenue(), request_info.pub_comm_revenue);
       request_info.pub_commission = req.pub_commission();
+      // pub_bid_cost = pub_payout (campaign, before coef and BidCost).
+      request_info.pub_bid_cost = RevenueDecimal::div(
+        req.ecpm(), AdServer::CampaignSvcs::ECPM_FACTOR);
+      // bid_cost = wire after coef→BidCost (same scale BidCost saw / BidCostStat).
+      request_info.bid_cost = bid_cost_from_pub_revenue(
+        request_info.pub_revenue.impression,
+        request_info.pub_comm_revenue.impression);
 
       fill_revenue_block(req.isp_revenue(), request_info.isp_revenue);
       request_info.isp_revenue.currency_rate = req.isp_currency_rate();

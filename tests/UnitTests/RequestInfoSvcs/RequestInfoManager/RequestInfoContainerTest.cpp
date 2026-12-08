@@ -830,6 +830,7 @@ struct OrderFun
     request_info.pub_revenue.click = RevenueDecimal("0.1");
     request_info.pub_revenue.action = RevenueDecimal("0.1");
     request_info.pub_bid_cost = RevenueDecimal::ZERO;
+    request_info.bid_cost = RevenueDecimal::ZERO;
     request_info.pub_floor_cost = RevenueDecimal::ZERO;
 
     request_info.pub_revenue.currency_rate = PUB_CURRENCY_RATE;

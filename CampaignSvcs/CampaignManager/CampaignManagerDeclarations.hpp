@@ -52,6 +52,7 @@ namespace AdServer::CampaignSvcs
 	creative(0),
 	ecpm(0),
 	ecpm_bid(0),
+	pub_payout_ecpm(0),
 	actual_cpc(0),
 	ctr(RevenueDecimal::ZERO),
 	conv_rate(RevenueDecimal::ZERO),
@@ -69,6 +70,8 @@ namespace AdServer::CampaignSvcs
 
     RevenueDecimal ecpm;
     RevenueDecimal ecpm_bid; // can be non equal ecpm for keyword/text campaigns
+    // Campaign bid before BidCost/random shade; Request.ecpm / pub_payout basis.
+    RevenueDecimal pub_payout_ecpm;
 
     RevenueDecimal actual_cpc; // in account currency
     RevenueDecimal ctr;

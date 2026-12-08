@@ -681,6 +681,7 @@ namespace
     selection.creative = fixture.creative;
     selection.ecpm = revenue(1);
     selection.ecpm_bid = revenue(1);
+    selection.pub_payout_ecpm = revenue(1);
     selection.actual_cpc = RevenueDecimal::ZERO;
     selection.ctr = RevenueDecimal::ZERO;
     selection.conv_rate = RevenueDecimal::ZERO;

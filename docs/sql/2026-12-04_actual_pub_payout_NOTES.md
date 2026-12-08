@@ -3,19 +3,25 @@
 **Date:** 2026-12-04  
 **Hosts:** `click00` (CH), `postdb00` / db `stat` (PG 9.4)
 
-## Verification (code, before logging change)
+## Field mapping (block scheme)
 
-`tags.cost_coef` is applied to the **outgoing SSP bid** (`pub_ecpm *= (1 + cost_coef)` in CampaignManager), but ResearchImpression logs:
+Pipeline: `pub_payout → ×(1+cost_coef) → BidCost decides → floor → wire`.
 
-- `bid_price` from `pub_bid_cost` **without** coef  
-- `win_price` from pub revenue **after** `/= (1 + cost_coef)`
-
-So the SSP-facing bid is not stored today. New column name: **`actual_pub_payout`**.
-
-| Store | Unit | Formula (after RIM/LG release) |
+| Concept | Meaning | Field |
 |---|---|---|
-| CH `RImpression*` | CPM (like `bid_price`) | `pub_bid_cost * (1 + pub_cost_coef)` → CPM |
-| PG RSH / publisherstats | absolute amount (like `pub_amount`) | same product, not CPM |
+| **pub_payout** | campaign bid before coef and BidCost | `Request.ecpm` / RIM `pub_bid_cost` |
+| **wire** | final SSP bid after coef→BidCost→floor | `actual_pub_payout`; BidCostStat `bid_cost` |
+| **BidCost train** | amount BidCost decided (**wire** scale, with coef) | RIM `bid_cost` = logged `pub_rev+pub_comm` |
+
+`actual_pub_payout` is **not** `pub_bid_cost × (1+coef)` once `pub_bid_cost` means pub_payout.
+After impression strip: `(pub_revenue.impression + pub_comm_revenue.impression) × (1+pub_cost_coef)`.
+
+BidCost sees `after_coef` and BidCostStat logs the same wire scale (no `/(1+coef)`).
+
+| Store | Unit | Formula |
+|---|---|---|
+| CH `RImpression*` | CPM (like `bid_price`) | wire unstrip → CPM; `bid_cost` CPM from RIM wire `bid_cost` |
+| PG RSH / publisherstats | absolute amount (like `pub_amount`) | wire unstrip, not CPM |
 | CH `RequestStatsHourly` | absolute `Decimal` (like `pub_amount`) | sum of absolute amounts |
 
 ## Applied on 2026-12-04 (schema only)
@@ -26,7 +32,7 @@ So the SSP-facing bid is not stored today. New column name: **`actual_pub_payout
 | `postdb00` `stat.requeststatshourly` (+ children) | `actual_pub_payout`, `actual_pub_payout_global` |
 | `stat.requeststatsdailycountry` / `requeststatsdailyisp` | same |
 | `stat.publisherstatsdaily` / `dailycountry` / `total` | same |
-| `public.tagpricelog` | created, trigger on `tags.cost_coef`, seeded **9875** rows |
+| `public.tagpricelog` | created, trigger on `tags.cost_coef`, seeded **9875** rows; `GRANT INSERT` to role `ui` (needed because trigger is not `SECURITY DEFINER`) |
 
 SQL sources:
 

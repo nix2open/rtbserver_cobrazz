@@ -117,6 +117,8 @@ namespace RequestInfoSvcs
     RequestInfoRevenueDescriptor pub_revenue;
 
     string pub_bid_cost;
+    // Wire after coef→BidCost (BidCostStat); pub_bid_cost is campaign pub_payout.
+    string bid_cost;
     string pub_floor_cost;
     RequestInfoRevenueDescriptor pub_comm_revenue;
     string pub_commission;
@@ -260,6 +262,7 @@ namespace RequestInfoSvcs
     RequestInfoRevenueReader adv_payable_comm_amount;
     RequestInfoRevenueReader pub_revenue;
     pub_bid_cost;
+    bid_cost;
     pub_floor_cost;
     RequestInfoRevenueReader pub_comm_revenue;
     pub_commission;
@@ -401,6 +404,7 @@ namespace RequestInfoSvcs
     RequestInfoRevenueWriter adv_payable_comm_amount;
     RequestInfoRevenueWriter pub_revenue;
     pub_bid_cost;
+    bid_cost;
     pub_floor_cost;
     RequestInfoRevenueWriter pub_comm_revenue;
     pub_commission;

@@ -236,6 +236,7 @@ namespace AdServer::RequestInfoSvcs
     convert_revenue_reader_to_revenue(request_info.pub_revenue, request_reader.pub_revenue());
     request_info.pub_revenue.currency_rate = RevenueDecimal(request_reader.pub_currency_rate());
     request_info.pub_bid_cost = RevenueDecimal(request_reader.pub_bid_cost());
+    request_info.bid_cost = RevenueDecimal(request_reader.bid_cost());
     request_info.pub_floor_cost = RevenueDecimal(request_reader.pub_floor_cost());
 
     convert_revenue_reader_to_revenue(
@@ -513,6 +514,7 @@ namespace AdServer::RequestInfoSvcs
       request_info.adv_payable_comm_amount, request_writer.adv_payable_comm_amount());
     convert_revenue_to_revenue_writer(request_info.pub_revenue, request_writer.pub_revenue());
     request_writer.pub_bid_cost() = request_info.pub_bid_cost.str();
+    request_writer.bid_cost() = request_info.bid_cost.str();
     request_writer.pub_floor_cost() = request_info.pub_floor_cost.str();
     convert_revenue_to_revenue_writer(
       request_info.pub_comm_revenue, request_writer.pub_comm_revenue());
@@ -1043,6 +1045,7 @@ namespace AdServer::RequestInfoSvcs
     create_empty_revenue(request_writer.adv_comm_revenue());
     create_empty_revenue(request_writer.adv_payable_comm_amount());
     request_writer.pub_bid_cost() = "0";
+    request_writer.bid_cost() = "0";
     request_writer.pub_floor_cost() = "0";
     create_empty_revenue(request_writer.pub_revenue());
     create_empty_revenue(request_writer.pub_comm_revenue());

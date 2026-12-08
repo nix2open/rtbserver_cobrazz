@@ -81,6 +81,16 @@ namespace AdServer::RequestInfoSvcs
     const RevenueDecimal CPM_MULTILPIER = RevenueDecimal (1000, 0);
     const RevenueDecimal REVENUE_ONE(false, 1, 0);
 
+    // After impression strip: rebuild wire from (pub_rev+pub_comm)×(1+coef).
+    RevenueDecimal
+    wire_pub_amount_of_(const RequestInfo& ri)
+    {
+      return RevenueDecimal::mul(
+        ri.pub_revenue.impression + ri.pub_comm_revenue.impression,
+        REVENUE_ONE + ri.pub_cost_coef,
+        Generics::DMR_FLOOR);
+    }
+
     LogProcessing::CreativeStatInnerKey
     make_creative_stat_inner_key(const RequestInfo& request_info)
     {
@@ -592,11 +602,11 @@ namespace AdServer::RequestInfoSvcs
       }
     }
 
+    // Wire SSP amount after impression strip (not pub_bid_cost×coef).
     static RevenueDecimal
     actual_pub_payout_of_(const RequestInfo& ri)
     {
-      return RevenueDecimal::mul(
-        ri.pub_bid_cost, REVENUE_ONE + ri.pub_cost_coef, Generics::DMR_FLOOR);
+      return wire_pub_amount_of_(ri);
     }
 
     virtual void
@@ -1747,7 +1757,7 @@ namespace AdServer::RequestInfoSvcs
             ri.pub_floor_cost, // floor_lost_cost
             LogProcessing::FixedNumber::ZERO, // floor_no_bid_cost
             LogProcessing::FixedNumber::ZERO, // bid_won_amount
-            ri.pub_bid_cost, // bid_lost_amount
+            ri.bid_cost, // bid_lost_amount (wire after coef→BidCost)
             LogProcessing::FixedNumber::ZERO  // cost
             ));
       }
@@ -1777,8 +1787,8 @@ namespace AdServer::RequestInfoSvcs
             ri.pub_floor_cost, // floor_won_cost
             LogProcessing::FixedNumber(ri.pub_floor_cost).negate(), // floor_lost_cost
             LogProcessing::FixedNumber::ZERO, // floor_no_bid_cost
-            ri.pub_bid_cost, // bid_won_amount
-            LogProcessing::FixedNumber(ri.pub_bid_cost).negate(), // bid_lost_amount
+            ri.bid_cost, // bid_won_amount (wire after coef→BidCost)
+            LogProcessing::FixedNumber(ri.bid_cost).negate(), // bid_lost_amount
             ri.pub_revenue.impression
             ));
       }
@@ -2131,10 +2141,8 @@ namespace AdServer::RequestInfoSvcs
           0, // imps
           0 // clicks
           ),
-        // use as cost pub_revenue.impression before auction correction &
-        // as it sent to SSP
-        //RevenueDecimal::mul(ri.pub_bid_cost, REVENUE_ONE + ri.pub_cost_coef, Generics::DMR_FLOOR)
-        ri.pub_bid_cost
+        // Wire after coef→BidCost (same scale as BidCost input/cells).
+        ri.bid_cost
         );
     }
 
@@ -2142,8 +2150,9 @@ namespace AdServer::RequestInfoSvcs
     process_impression_impl(const RequestInfo& ri, const ProcessingState& processing_state)
       /*throw(RequestActionProcessor::Exception)*/
     {
-      RevenueDecimal req_bid_cost = ri.pub_bid_cost;
-      RevenueDecimal imp_cost = ri.pub_revenue.impression;
+      const RevenueDecimal req_bid_cost = ri.bid_cost;
+      // After strip, rebuild wire; compare/log in the same scale as request bid_cost.
+      const RevenueDecimal imp_cost = wire_pub_amount_of_(ri);
 
       if (req_bid_cost != imp_cost)
       {
@@ -2279,7 +2288,7 @@ namespace AdServer::RequestInfoSvcs
     void process_request(const RequestInfo& request_info, const ProcessingState& processing_state)
       /*throw(RequestActionProcessor::Exception)*/
     {
-      add_record_(request_info, processing_state, 1, 0, 0, request_info.pub_bid_cost);
+      add_record_(request_info, processing_state, 1, 0, 0, request_info.bid_cost);
     }
 
     void process_impression(
@@ -2288,8 +2297,8 @@ namespace AdServer::RequestInfoSvcs
       const ProcessingState& processing_state)
       /*throw(RequestActionProcessor::Exception)*/
     {
-      const RevenueDecimal req_bid_cost = request_info.pub_bid_cost;
-      const RevenueDecimal imp_cost = request_info.pub_revenue.impression;
+      const RevenueDecimal req_bid_cost = request_info.bid_cost;
+      const RevenueDecimal imp_cost = wire_pub_amount_of_(request_info);
 
       if (req_bid_cost != imp_cost)
       {
@@ -2573,8 +2582,9 @@ namespace AdServer::RequestInfoSvcs
           data.predicted_conv_rate = info.conv_rate;
           if (info.pub_revenue.currency_rate != RevenueDecimal::ZERO)
           {
+            // Wire after coef→BidCost (CPM); not campaign pub_payout.
             data.bid_cost = RevenueDecimal::div(
-              RevenueDecimal::mul(info.pub_bid_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
+              RevenueDecimal::mul(info.bid_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate, Generics::DDR_FLOOR);
             data.floor_cost = RevenueDecimal::div(
               RevenueDecimal::mul(info.pub_floor_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
@@ -2744,19 +2754,17 @@ namespace AdServer::RequestInfoSvcs
 
           if (info.pub_revenue.currency_rate != RevenueDecimal::ZERO)
           {
+            // Wire after coef→BidCost (CPM).
             data.bid_cost = RevenueDecimal::div(
-              RevenueDecimal::mul(info.pub_bid_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
+              RevenueDecimal::mul(info.bid_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate, Generics::DDR_FLOOR);
             data.floor_cost = RevenueDecimal::div(
               RevenueDecimal::mul(info.pub_floor_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate, Generics::DDR_FLOOR);
-            // Outgoing SSP bid (with tags.cost_coef), same CPM units as bid_price.
+            // Wire SSP bid (unstrip after impression strip); may differ if win-capped.
             data.actual_pub_payout = RevenueDecimal::div(
               RevenueDecimal::mul(
-                RevenueDecimal::mul(
-                  info.pub_bid_cost, REVENUE_ONE + info.pub_cost_coef, Generics::DMR_FLOOR),
-                CPM_MULTILPIER,
-                Generics::DMR_FLOOR),
+                wire_pub_amount_of_(info), CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate,
               Generics::DDR_FLOOR);
           }

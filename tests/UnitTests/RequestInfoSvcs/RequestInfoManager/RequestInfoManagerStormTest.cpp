@@ -362,6 +362,7 @@ request_info_manager_storm_test(
       request_info.advertiser_id = ::rand() % 1000;
       request_info.pub_floor_cost = RevenueDecimal::ZERO;
       request_info.pub_bid_cost = RevenueDecimal::ZERO;
+      request_info.bid_cost = RevenueDecimal::ZERO;
       request_info.pub_commission = RevenueDecimal::ZERO;
       request_info.isp_revenue_share = RevenueDecimal::ZERO;
       request_info.ctr = RevenueDecimal::ZERO;

@@ -331,7 +331,10 @@ namespace AdServer::RequestInfoSvcs
     RevenueSys pub_revenue;
     Revenue pub_comm_revenue;
     RevenueDecimal pub_floor_cost;
+    // Campaign pub_payout (before cost_coef and BidCost); from Request.ecpm.
     RevenueDecimal pub_bid_cost;
+    // Wire amount after coef→BidCost (BidCostStat / SiteReferrer); not campaign pub_payout.
+    RevenueDecimal bid_cost;
     RevenueDecimal pub_commission;
 
     RevenueSys isp_revenue;
@@ -949,6 +952,7 @@ namespace AdServer::RequestInfoSvcs
       pub_revenue(adv_revenue),
       pub_floor_cost(RevenueDecimal::ZERO),
       pub_bid_cost(RevenueDecimal::ZERO),
+      bid_cost(RevenueDecimal::ZERO),
       pub_commission(RevenueDecimal::ZERO),
       isp_revenue(adv_revenue),
       isp_revenue_share(RevenueDecimal::ZERO),

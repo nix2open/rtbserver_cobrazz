@@ -74,9 +74,8 @@ ssh -A -i ~/kk1 -o IdentitiesOnly=yes -o ForwardAgent=yes nikolay_fedorenko@adbe
 |------|---------|-------|
 | `dev02` | `nikolay_fedorenko` | **NOPASSWD sudo ALL** + GitLab через `~/.netrc` (group deploy token `dev02-build`) |
 | `adbe00` | `nikolay_fedorenko` | **NOPASSWD sudo ALL**; `cmgr` работает |
-| `adfe100`, `adfe101`, `adfe103`, `adfe104`, `adfe105`, `adfe200`, `adfe201`, `adfe202`, `adfe203`, `adfe205` | `root` via `kk1` | Можно `yum install` |
-| `adfe106–110`, `adfe206–211` | `nikolay_fedorenko` | **NOPASSWD sudo**; root по `kk1` не пускает. Проверка бинарника и логов: `sudo -n` |
-| `adfe102`, `adfe204` | — | SSH timeout / unreachable, в colo их нет — в циклы не включать |
+| `adfe100`, `adfe101`, `adfe103–110`, `adfe200–203`, `adfe205–211` | `root` via `kk1` | Можно `yum install` / `rpm -Uvh` (re-probe 2026-12-07: на `adfe106–110` / `206–211` также user+sudo) |
+| `adfe102`, `adfe204` | — | сеть unreachable, в colo их нет — в циклы не включать |
 
 Перед canary **всегда** проверить:
 
@@ -453,7 +452,8 @@ set -euo pipefail
 SRC=/tmp/REL_${RELEASE}
 SSH_OPTS="-o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=12"
 # IdentitiesOnly на hop НЕ ставить — иначе ForwardAgent не сработает
-for h in adfe100 adfe101 adfe103 adfe104 adfe105 adfe200 adfe201 adfe202 adfe203 adfe205; do
+for h in adfe100 adfe101 adfe103 adfe104 adfe105 adfe106 adfe107 adfe108 adfe109 adfe110 \
+         adfe200 adfe201 adfe202 adfe203 adfe205 adfe206 adfe207 adfe208 adfe209 adfe210 adfe211; do
   echo "==== \$h ===="
   ssh \$SSH_OPTS root@\$h "mkdir -p /root/REL_${RELEASE}" || { echo "ssh_fail \$h"; continue; }
   scp \$SSH_OPTS \$SRC/*.rpm root@\$h:/root/REL_${RELEASE}/ || { echo "scp_fail \$h"; continue; }
@@ -463,22 +463,21 @@ done
 EOF
 ```
 
-Хосты с `nikolay_fedorenko` + passwordless sudo (`adbe01+`, часть FE вроде `adfe106–110` /
-`adfe206–211`): тот же fan-out с `adbe00`, dest `/tmp/REL_${RELEASE}/`, установка через
-`sudo yum` / `sudo rpm` (§5.2.1).
+Хосты с `nikolay_fedorenko` + passwordless sudo без root (`adbe01+` и т.п.): тот же fan-out с
+`adbe00`, dest `/tmp/REL_${RELEASE}/`, установка через `sudo yum` / `sudo rpm` (§5.2.1).
 
 Рестарт с `adbe00` (пример **bid-only**; для полного набора — см. матрицу §5.3):
 
 ```bash
 # FE1 — по одному хосту
-for h in adfe100 adfe101 adfe103 adfe104 adfe105; do
+for h in adfe100 adfe101 adfe103 adfe104 adfe105 adfe106 adfe107 adfe108 adfe109 adfe110; do
   echo "==== restart $h ===="
   /opt/foros/manager/bin/cmgr -f programmatic restart $h:tr1-FCGIRtbServer
   /opt/foros/manager/bin/cmgr -f programmatic -x status $h:tr1-FCGIRtbServer
   # дождаться running, затем 1–2 мин smoke / сверка логов, потом следующий хост
 done
 # FE2
-for h in adfe200 adfe201 adfe202 adfe203 adfe205; do
+for h in adfe200 adfe201 adfe202 adfe203 adfe205 adfe206 adfe207 adfe208 adfe209 adfe210 adfe211; do
   echo "==== restart $h ===="
   /opt/foros/manager/bin/cmgr -f programmatic restart $h:tr2-FCGIRtbServer
   /opt/foros/manager/bin/cmgr -f programmatic -x status $h:tr2-FCGIRtbServer
@@ -486,7 +485,7 @@ done
 # полный status без -x часто висит (§5.8); лучше -x status по именам сервисов
 ```
 
-Хосты **без** SSH-доступа — пропустить или отдать тому, у кого есть ключ / через репозиторий на gateway (Ваня).
+`adfe102` / `adfe204` — unreachable и не в colo; в циклы не включать.
 
 **Backend (`adbe*`):** ставить отдельно, если релиз затрагивает backend. На `adbe00` —
 hub + `sudo yum install ...`. На `adbe01+` — копировать **с `adbe00`**, ставить через
@@ -583,7 +582,7 @@ for pid in $(pgrep -x "$(basename "$bin")"); do
 done
 ```
 
-`readlink /proc/$pid/exe` с суффиксом `(deleted)` — процесс точно старый. На `adfe106–110` / `adfe206–211` команда через `sudo -n`.
+`readlink /proc/$pid/exe` с суффиксом `(deleted)` — процесс точно старый. На FE можно и под `root` via `kk1`, и под user + `sudo -n`.
 
 Рестартовать только STALE-сервисы. Уже CURRENT CampaignManager / Billing / FCGIRtb повторно не трогать.
 
@@ -672,7 +671,7 @@ done
 | `yum list` / metadata hang на FE | Мёртвые repo (`influxdb`, `192.168.15.1`); не снимай `--disablerepo='*'` ради deps |
 | `cmgr` → Host key verification / fail | Запускать cmgr с **adbe00**; маски FE1=`tr1/fe1`, FE2=`tr2/fe2` |
 | Полный `cmgr status` молчит | Не ждать его. `cmgr -x status` на конкретные сервисы (§5.8) |
-| `Permission denied` root@adfe106–110 / 206–211 | Туда ходить `nikolay_fedorenko` + `sudo -n`, не root (§1.2) |
+| `Permission denied` root@FE | На актуальных FE root via `kk1` есть (§1.2, re-probe 2026-12-07); иначе user + `sudo -n` |
 | SSH оборвался на `rpm -Uvh` | Проверить `rpm -q`: установка часто уже завершилась |
 | Billing «не готов», в trace только `service started` | Это норма после успеха. Смотреть `code=14` в CM. Не рестартовать Billing, пока CS не написал `update_ora_config` (§5.8) |
 | `get_char: field 'case' … type 25` | SQL CS отдал `text` вместо `char(1)` (ssv686). Лечится билдом с `CAST`, не ожиданием и не сменой типа колонки. Строки старого процесса в `.error` не про текущий CS |
@@ -689,5 +688,6 @@ done
 - `docs/hosts.mac.rtb-cluster` — hosts для Mac
 - `docs/CLUSTER_ACCESS_MATRIX.md` — матрица доступов (снимок)
 - `docs/RTB_RELEASE_GUIDE_FOR_JURI.md` — черновик согласования с Jurij
+- `docs/sql/2026-12-04_actual_pub_payout_NOTES.md` — bid field mapping: `pub_bid_cost` = campaign pub_payout; `bid_cost` / `actual_pub_payout` = wire after coef→BidCost (BidCostStat in wire scale; not `pub_bid_cost×coef`)
 
 Этот файл (`docs/RTB_RELEASE.md`) — **основной runbook** для сборки и выкладки.

@@ -23,7 +23,7 @@ class Settings(BaseSettings):
   clickhouse_user: str = "default"
   clickhouse_password: str = ""
   clickhouse_table: str = "bid_price_events"
-  clickhouse_rimpression_table: str = "RImpression_recent"
+  clickhouse_rimpression_table: str = "RImpression"
   query_timeout_sec: int = 60
   default_tz: str = "Europe/Moscow"
 

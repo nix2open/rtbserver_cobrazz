@@ -2767,12 +2767,23 @@ namespace AdServer::RequestInfoSvcs
                 wire_pub_amount_of_(info), CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate,
               Generics::DDR_FLOOR);
+            // Before BidCost: pub_payout × (1+coef), same CPM scale as bid_cost.
+            const RevenueDecimal after_coef_abs = RevenueDecimal::mul(
+              info.pub_bid_cost,
+              REVENUE_ONE + info.pub_cost_coef,
+              Generics::DMR_FLOOR);
+            data.after_coef = RevenueDecimal::div(
+              RevenueDecimal::mul(
+                after_coef_abs, CPM_MULTILPIER, Generics::DMR_FLOOR),
+              info.pub_revenue.currency_rate,
+              Generics::DDR_FLOOR);
           }
           else
           {
             data.bid_cost = RevenueDecimal::ZERO;
             data.floor_cost = RevenueDecimal::ZERO;
             data.actual_pub_payout = RevenueDecimal::ZERO;
+            data.after_coef = RevenueDecimal::ZERO;
           }
 
           data.win_price = info.pub_revenue.sys_impression(CPM_MULTILPIER);

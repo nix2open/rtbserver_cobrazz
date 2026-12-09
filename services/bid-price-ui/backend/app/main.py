@@ -78,6 +78,58 @@ def _filters_sql(
   return " ".join(parts)
 
 
+def _bidcost_cards(
+  ch: Any,
+  settings: Any,
+  d0: date,
+  d1: date,
+) -> tuple[dict[str, Any], int, Optional[str]]:
+  """BidCost shade vs after_coef from RImpression (signed; not FE BidPrice)."""
+  rim = settings.clickhouse_rimpression_table
+  sql = f"""
+SELECT
+  sumIf(after_coef - bid_price,
+        isNotNull(after_coef) AND after_coef > 0
+        AND isNotNull(bid_price) AND bid_price < after_coef) AS bidcost_saved,
+  sumIf(bid_price - after_coef,
+        isNotNull(after_coef) AND after_coef > 0
+        AND isNotNull(bid_price) AND bid_price > after_coef) AS bidcost_overspend,
+  countIf(isNotNull(after_coef) AND after_coef > 0) AS after_coef_rows
+FROM {rim}
+WHERE toDate(timestamp) >= toDate('{d0}') AND toDate(timestamp) <= toDate('{d1}')
+"""
+  try:
+    rows, ms = ch.query(sql)
+  except Exception as exc:
+    return (
+      {
+        "bidcost_saved_cpm": 0.0,
+        "bidcost_overspend_cpm": 0.0,
+        "bidcost_saved": 0.0,
+        "bidcost_overspend": 0.0,
+        "bidcost_note": f"BidCost метрика недоступна: {exc}",
+      },
+      0,
+      str(exc),
+    )
+  row = rows[0] if rows else {}
+  saved_cpm = float(row.get("bidcost_saved") or 0)
+  over_cpm = float(row.get("bidcost_overspend") or 0)
+  n = int(row.get("after_coef_rows") or 0)
+  note = None if n > 0 else "нет after_coef (ждём RIM)"
+  return (
+    {
+      "bidcost_saved_cpm": saved_cpm,
+      "bidcost_overspend_cpm": over_cpm,
+      "bidcost_saved": saved_cpm / 1000.0,
+      "bidcost_overspend": over_cpm / 1000.0,
+      "bidcost_note": note,
+    },
+    ms,
+    None,
+  )
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
   settings = get_settings()
@@ -146,6 +198,7 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
   # Prices in the log are OpenRTB CPM. One win ≈ one impression → ₽ = ΔCPM / 1000.
   saved_cpm = float(row.get("saved") or 0)
   overspend_cpm = float(row.get("overspend") or 0)
+  bidcost, ms_bc, _ = _bidcost_cards(ch, settings, d0, d1)
   cards = {
     "treated_bids": treated,
     "holdout_bids": holdout,
@@ -168,13 +221,14 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
       "ещё нет сверки с показами" if pending == treated + holdout and pending > 0
       else None
     ),
+    **bidcost,
   }
   return {
     "period": period,
     "from": str(d0),
     "to": str(d1),
     "empty": False,
-    "elapsed_ms": ms,
+    "elapsed_ms": ms + ms_bc,
     "cards": cards,
   }
 

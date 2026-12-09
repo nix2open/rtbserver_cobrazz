@@ -231,9 +231,10 @@
       <div id="error" class="err" hidden></div>
       <div id="cards" class="cards"></div>
       <p class="currency-note">
-        «Сэкономили» / «Доплата» — в <strong>рублях</strong>:
-        ставка в логе в CPM, за один выигранный показ
-        <code>₽ = ΔCPM / 1000</code>.
+        FE «Сэкономили» / «Доплата» — BidPrice shade
+        (<code>original − sent</code>). BidCost — отдельно:
+        <code>after_coef − bid_price</code> по показам RImpression.
+        Везде <code>₽ = ΔCPM / 1000</code>.
       </p>
       <h2>По источникам</h2>
       <div id="sources"></div>
@@ -415,6 +416,10 @@
         'Сколько рублей сэкономили на выкупленных показах: по каждой победе treated, где ставку снизили, (original_CPM − sent_CPM) / 1000, затем сумма. Пример: было 30 ₽ CPM, отправили 20 → экономия 0,01 ₽ за показ.',
       overspend:
         'Сколько рублей доплатили на победах treated, где ставку подняли (optimal): сумма (sent_CPM − original_CPM) / 1000.',
+      bidcost_saved:
+        'Экономия BidCost по показам: after_coef (pub_payout×(1+cost_coef)) минус wire bid_price, только где срезали. ₽ = Σ(ΔCPM)/1000. Не путать с FE «Сэкономили».',
+      bidcost_overspend:
+        'Доплата BidCost по показам: где wire bid_price выше after_coef (модель подняла ставку). ₽ = Σ(bid_price − after_coef)/1000.',
       wr_treated:
         'Win rate тестовой группы: доля побед среди treated-бидов после сверки с показами.',
       wr_holdout:
@@ -596,9 +601,13 @@
           $('cards').innerHTML = `<div class="empty">${sum.message || 'нет данных'}</div>`;
         } else {
           const c = sum.cards || {};
-          if (c.saved_note) {
+          const notes = [c.saved_note, c.bidcost_note].filter(Boolean);
+          if (notes.length) {
             $('note').hidden = false;
-            $('note').textContent = c.saved_note;
+            $('note').textContent = notes.join(' · ');
+          } else {
+            $('note').hidden = true;
+            $('note').textContent = '';
           }
           $('cards').innerHTML = [
             card('Тестовая группа', fmt(c.treated_bids), 'treated'),
@@ -606,6 +615,8 @@
             card('Ставка изменена', fmt(c.treated_changed), 'changed'),
             card('Сэкономили', money(c.saved, c.saved_note), 'saved', MONEY_UNIT),
             card('Доплата', money(c.overspend, c.saved_note), 'overspend', MONEY_UNIT),
+            card('BidCost сэкономили', money(c.bidcost_saved, c.bidcost_note), 'bidcost_saved', MONEY_UNIT),
+            card('BidCost доплата', money(c.bidcost_overspend, c.bidcost_note), 'bidcost_overspend', MONEY_UNIT),
             card('Win rate теста', pct(c.win_rate_treated), 'wr_treated'),
             card('Win rate контроля', pct(c.win_rate_holdout), 'wr_holdout'),
             card('Ошибки', fmt(c.errors), 'errors'),

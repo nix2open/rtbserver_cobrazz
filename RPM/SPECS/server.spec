@@ -42,7 +42,7 @@
 
 Name:    foros-server%{?__type:-%__type}
 Version: %{version}
-Release: ssv701%{?dist}
+Release: ssv702%{?dist}
 Summary: Advertizing Server
 License: Commercial
 Group:   System Environment/Daemons

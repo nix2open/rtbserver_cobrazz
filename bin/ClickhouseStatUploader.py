@@ -55,6 +55,7 @@ R_IMPRESSION_CREATE_TABLE_QUERY = (
   "predicted_cr SimpleAggregateFunction(any, Nullable(Float64)), "
   "win_price SimpleAggregateFunction(any, Nullable(Float64)), "
   "actual_pub_payout SimpleAggregateFunction(any, Nullable(Float64)), "
+  "after_coef SimpleAggregateFunction(any, Nullable(Float64)), "
   "viewability SimpleAggregateFunction(any, Nullable(Int32)), "
   "click_timestamp SimpleAggregateFunction(any, Nullable(DateTime('UTC'))), "
   "ssp_tag_id SimpleAggregateFunction(any, Nullable(String)), "
@@ -310,6 +311,13 @@ MIGRATIONS = (
       REQUEST_STATS_PROJECTION_QUERY,
     ),
   ) if REQUEST_STATS_PROJECTION_QUERY else ()
+) + (
+  Migration(
+    10,
+    'rimpression_add_after_coef',
+    "ALTER TABLE RImpression ADD COLUMN IF NOT EXISTS after_coef "
+    "SimpleAggregateFunction(any, Nullable(Float64))",
+  ),
 )
 
 
@@ -810,7 +818,7 @@ class LogGeneralizerStatUploader(ClickhouseCsvUploader) :
   def __init__(self, config, table_spec, logger = None) :
     super().__init__(
       config,
-      'LogGeneralizerStatClickhouseAdapter.py',
+      table_spec.get('adapter', 'LogGeneralizerStatClickhouseAdapter.py'),
       table_spec['table'],
       logger = logger,
       create_table_query = table_spec['create_table_query'])

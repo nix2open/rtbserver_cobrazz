@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <HTTP/Http.hpp>
+#include <Frontends/FrontendCommons/HttpRequest.hpp>
 
 #include "CanonicalMmpEvent.hpp"
 

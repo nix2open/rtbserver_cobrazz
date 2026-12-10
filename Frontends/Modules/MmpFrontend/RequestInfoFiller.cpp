@@ -1,7 +1,5 @@
 #include "RequestInfoFiller.hpp"
 
-#include <String/StringManip.hpp>
-
 namespace AdServer::Mmp
 {
   namespace
@@ -21,20 +19,12 @@ namespace AdServer::Mmp
     }
 
     void
-    parse_urlencoded(ParamMap& params, const String::SubString& body)
+    add_params(ParamMap& params, const HTTP::ParamList& args)
     {
-      String::StringManip::SplitAmp splitter(body);
-      String::SubString token;
-      while (splitter.get_token(token))
+      for (HTTP::ParamList::const_iterator it = args.begin();
+        it != args.end(); ++it)
       {
-        String::SubString name;
-        String::SubString value;
-        String::StringManip::split('=', token, name, value);
-        std::string key;
-        std::string val;
-        String::StringManip::mime_url_decode(name, key);
-        String::StringManip::mime_url_decode(value, val);
-        add_param(params, key, val);
+        add_param(params, it->name, it->value);
       }
     }
   }
@@ -43,20 +33,16 @@ namespace AdServer::Mmp
   RequestInfoFiller::fill(ParamMap& params, const FCGI::HttpRequest& request)
   {
     params.clear();
-
-    const HTTP::ParamList& args = request.params();
-    for (HTTP::ParamList::const_iterator it = args.begin(); it != args.end(); ++it)
-    {
-      add_param(params, it->name, it->value);
-    }
+    add_params(params, request.params());
 
     if (request.method() == FCGI::HttpRequest::RM_POST)
     {
-      const String::SubString body(
-        request.body().data(), request.body().size());
+      const std::string_view body = request.body();
       if (!body.empty())
       {
-        parse_urlencoded(params, body);
+        HTTP::ParamList body_params;
+        FCGI::HttpRequest::parse_params(body, body_params);
+        add_params(params, body_params);
       }
     }
   }

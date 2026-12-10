@@ -85,10 +85,11 @@ namespace AdServer::Mmp
     try
     {
       AdServer::LogProcessing::MmpEventData data;
-      data.ingest_time = Generics::Time::get_time_of_day();
+      const Generics::Time now = Generics::Time::get_time_of_day();
+      data.ingest_time = now;
       data.event_time = Generics::Time(
         event.event_time > 0 ? event.event_time :
-          static_cast<std::int64_t>(data.ingest_time.tv_sec));
+          static_cast<std::int64_t>(now.tv_sec));
       data.install_time = format_ts(event.install_time);
       data.mmp_id = event.mmp_id;
       data.cloud_id = event.cloud_id;

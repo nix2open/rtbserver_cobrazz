@@ -9,6 +9,7 @@
 #include <Logger/Logger.hpp>
 #include <xsd/Frontends/FeConfig.hpp>
 #include <Commons/ExecutorPool.hpp>
+#include <Frontends/FrontendCommons/HTTPExceptions.hpp>
 #include <Frontends/FrontendCommons/FrontendInterface.hpp>
 #include <Frontends/CommonModule/CommonModule.hpp>
 

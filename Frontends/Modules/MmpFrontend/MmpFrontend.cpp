@@ -192,7 +192,7 @@ namespace AdServer::Mmp
 
     if (rec.click_id.empty())
     {
-      response.status(400);
+      response.set_status(400);
       return 400;
     }
 
@@ -200,7 +200,7 @@ namespace AdServer::Mmp
     {
       click_store_->put(rec);
     }
-    response.status(200);
+    response.set_status(200);
     return 200;
   }
 
@@ -218,7 +218,7 @@ namespace AdServer::Mmp
     const std::string cloud_id = params["cloud_id"];
     if (mmp_id_s.empty() || cloud_id.empty())
     {
-      response.status(400);
+      response.set_status(400);
       return 400;
     }
 
@@ -227,7 +227,7 @@ namespace AdServer::Mmp
     auto connector = mmp_config_.connector(mmp_id);
     if (!connector || !connector->enabled)
     {
-      response.status(400);
+      response.set_status(400);
       return 400;
     }
 
@@ -237,7 +237,7 @@ namespace AdServer::Mmp
     const CloudConfig* cloud_ptr = cloud ? cloud.get() : &default_cloud;
     if (cloud && !cloud->enabled)
     {
-      response.status(403);
+      response.set_status(403);
       return 403;
     }
     if (cloud && !cloud->token.empty())
@@ -245,7 +245,7 @@ namespace AdServer::Mmp
       const std::string token = params["token"];
       if (token != cloud->token)
       {
-        response.status(403);
+        response.set_status(403);
         return 403;
       }
     }
@@ -327,7 +327,7 @@ namespace AdServer::Mmp
       event_logger_->process(event);
     }
 
-    response.status(static_cast<int>(event.http_status));
+    response.set_status(static_cast<int>(event.http_status));
     return static_cast<int>(event.http_status);
   }
 
@@ -359,7 +359,7 @@ namespace AdServer::Mmp
       ostr << "Mmp::Frontend::process_request_(): " << ex.what();
       logger()->log(ostr.str(), Logging::Logger::ERROR, Aspect::MMP_FRONTEND);
       http_result = 500;
-      response->status(500);
+      response->set_status(500);
     }
 
     co_return FrontendCommons::RequestResult{http_result, response, false};

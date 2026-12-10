@@ -42,8 +42,7 @@ namespace AdServer::Mmp
               frontend_config->get().MmpFeConfiguration()->Logger().log_level() :
               Logging::Logger::INFO)),
         "Mmp::Frontend",
-        Aspect::MMP_FRONTEND,
-        0),
+        Aspect::MMP_FRONTEND, 0),
       frontend_config_(ReferenceCounting::add_ref(frontend_config)),
       common_module_(ReferenceCounting::add_ref(common_module)),
       workers_(std::move(request_workers))

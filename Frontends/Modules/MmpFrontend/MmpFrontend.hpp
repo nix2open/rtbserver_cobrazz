@@ -7,6 +7,8 @@
 #include <ReferenceCounting/AtomicImpl.hpp>
 #include <Generics/CompositeActiveObject.hpp>
 #include <Logger/Logger.hpp>
+#include <Logger/DistributorLogger.hpp>
+#include <Logger/ActiveObjectCallback.hpp>
 #include <xsd/Frontends/FeConfig.hpp>
 #include <Commons/ExecutorPool.hpp>
 #include <Frontends/FrontendCommons/HTTPExceptions.hpp>

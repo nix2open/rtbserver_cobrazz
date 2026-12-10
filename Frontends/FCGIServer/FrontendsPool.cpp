@@ -13,6 +13,7 @@
 #include <ContentFrontend/ContentFrontend.hpp>
 #include <WebStatFrontend/WebStatFrontend.hpp>
 #include <ActionFrontend/ActionFrontend.hpp>
+#include <MmpFrontend/MmpFrontend.hpp>
 #include <UserBindFrontend/UserBindFrontend.hpp>
 #include <PassFrontend/PassFrontend.hpp>
 #include <PassPixelFrontend/PassPixelFrontend.hpp>
@@ -172,6 +173,10 @@ namespace AdServer::Frontends
         {
           use_threads(fe_config.ActionFeConfiguration()->threads());
         }
+        else if (*module_it == M_MMP && fe_config.MmpFeConfiguration().present())
+        {
+          use_threads(fe_config.MmpFeConfiguration()->threads());
+        }
         else if (*module_it == M_USERBIND && fe_config.UserBindFeConfiguration().present())
         {
           use_threads(fe_config.UserBindFeConfiguration()->threads());
@@ -297,6 +302,15 @@ namespace AdServer::Frontends
           init_frontend_<Action::Frontend>(
             "action",
             fe_config.ActionFeConfiguration(),
+            logger_,
+            request_workers_,
+            common_module_);
+        }
+        else if (*module_it == M_MMP)
+        {
+          init_frontend_<Mmp::Frontend>(
+            "mmp",
+            fe_config.MmpFeConfiguration(),
             logger_,
             request_workers_,
             common_module_);

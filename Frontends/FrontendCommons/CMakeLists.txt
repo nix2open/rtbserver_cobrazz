@@ -14,6 +14,7 @@ add_library(FCGI SHARED
   FrontendInterface.cpp
   RequestTask.cpp
   FrontendWorkers.cpp
+  MmpClickIndex.cpp
 )
 
 target_link_libraries(FCGI

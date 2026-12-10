@@ -792,6 +792,26 @@ class BidPriceWinUploader(ClickhouseCsvUploader) :
       create_table_query = BID_PRICE_WINS_CREATE_TABLE_QUERY)
 
 
+class MmpEventUploader(ClickhouseCsvUploader) :
+  def __init__(self, config, logger = None) :
+    super().__init__(
+      config,
+      'MmpEventClickhouseAdapter.py',
+      'mmp_events',
+      logger = logger,
+      create_table_query = None)
+
+
+class MmpClickUploader(ClickhouseCsvUploader) :
+  def __init__(self, config, logger = None) :
+    super().__init__(
+      config,
+      'MmpClickClickhouseAdapter.py',
+      'mmp_clicks',
+      logger = logger,
+      create_table_query = None)
+
+
 class BidCostUploader(ClickhouseCsvUploader) :
   def __init__(self, config, logger = None) :
     super().__init__(
@@ -1151,6 +1171,8 @@ def main() :
   processors['InventorySample'] = InventorySampleUploader(config, logger = logger)
   processors['BidPriceEvent'] = BidPriceEventUploader(config, logger = logger)
   processors['BidPriceWin'] = BidPriceWinUploader(config, logger = logger)
+  processors['MmpEvent'] = MmpEventUploader(config, logger = logger)
+  processors['MmpClick'] = MmpClickUploader(config, logger = logger)
   processors['BidCost'] = BidCostUploader(config, logger = logger)
   processors['SiteReferrerStats-2'] = SiteReferrerStatsUploader(config, logger = logger)
   channel_trigger_uploader = ChannelTriggerStatsUploader(config, logger = logger)

@@ -18,6 +18,7 @@
 
 #include <Frontends/FrontendCommons/Cookies.hpp>
 #include <Frontends/FrontendCommons/HTTPUtils.hpp>
+#include <Frontends/FrontendCommons/MmpClickIndex.hpp>
 #include <Frontends/FrontendCommons/add_UID_cookie.hpp>
 #include <Frontends/FrontendCommons/Location.hpp>
 
@@ -617,6 +618,34 @@ namespace AdServer
 
           log(ostr.str(), Logging::Logger::EMERGENCY, Aspect::CLICK_FRONTEND);
         }
+      }
+
+      if (got_click_url && !request_info.request_id.is_null())
+      {
+        FrontendCommons::MmpClickIndexRecord mmp_click;
+        mmp_click.click_time =
+          static_cast<std::int64_t>(Generics::Time::get_time_of_day().tv_sec);
+        mmp_click.click_id = request_info.request_id.to_string();
+        mmp_click.request_id = mmp_click.click_id;
+        mmp_click.cc_id = static_cast<unsigned>(request_info.ccid);
+        mmp_click.tag_id = static_cast<unsigned>(request_info.tag_id);
+        mmp_click.colo_id = static_cast<unsigned>(request_info.colo_id);
+        mmp_click.creative_id = static_cast<unsigned>(request_info.creative_id);
+        mmp_click.campaign_id =
+          static_cast<unsigned>(click_result_info.campaign_id());
+        mmp_click.adv_account_id =
+          static_cast<unsigned>(click_result_info.advertiser_id());
+        if (!request_info.match_user_id.is_null())
+        {
+          mmp_click.uid = request_info.match_user_id.to_string();
+        }
+        else if (!request_info.cookie_user_id.is_null())
+        {
+          mmp_click.uid = request_info.cookie_user_id.to_string();
+        }
+        FrontendCommons::mmp_click_index_put(
+          "/opt/foros/server/var/run/mmp_clicks",
+          mmp_click);
       }
 
       FCGI::HttpResponse& response = *response_ptr;

@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "connectors": [
+    {
+      "mmp_id": 1,
+      "name": "appsflyer",
+      "enabled": true,
+      "mapping": {
+        "event_time": { "from": "ts_event", "type": "unix_seconds" },
+        "install_time": { "from": "ts_install", "type": "unix_seconds" },
+        "event_name": { "from": "event_name", "type": "string", "default": "install" },
+        "event_value": { "from": "event_value", "type": "string" },
+        "ip": { "from": "ip", "type": "string" },
+        "app_id": { "from": "app_id", "type": "string" },
+        "app_name": { "from": "app_name", "type": "string" },
+        "idfa": { "from": "idfa", "type": "string", "transform": ["lower", "strip"] },
+        "gaid": {
+          "from": ["gaid", "advertisers_id"],
+          "type": "string",
+          "transform": ["lower", "strip"]
+        },
+        "click_id": { "from": "click_id", "type": "string" },
+        "site_id_ext": { "from": "site_id", "type": "string" },
+        "is_impression_based": {
+          "from": "is_imp",
+          "type": "enum_bool",
+          "true_values": ["1", "true", "impression", "view"]
+        },
+        "campaign_name": { "from": "campaign_name", "type": "string" },
+        "campaign_id_ext": { "from": "campaign_id", "type": "string" },
+        "advertising_id": { "from": "advertisers_id", "type": "string" },
+        "is_organic": { "from": "is_organic", "type": "bool01" },
+        "is_retargeting": { "from": "is_ret", "type": "bool01" },
+        "lang": { "from": "lang", "type": "string" },
+        "revenue": { "from": "revenue", "type": "decimal" },
+        "currency": { "from": "currency", "type": "string", "transform": ["upper"] },
+        "is_rejected": { "from": "is-rejected", "type": "bool01" },
+        "blocked_reason": { "from": "blocked-reason", "type": "string" },
+        "blocked_sub_reason": { "from": "blocked-sub-reason", "type": "string" },
+        "blocked_reason_value": { "from": "blocked-reason-value", "type": "string" },
+        "os": { "from": "os", "type": "string", "transform": ["lower"] },
+        "wifi": { "from": "wifi", "type": "string" }
+      }
+    },
+    {
+      "mmp_id": 2,
+      "name": "adjust",
+      "enabled": true,
+      "mapping": {
+        "event_time": { "from": "ts_event", "type": "unix_seconds" },
+        "install_time": { "from": "ts_install", "type": "unix_seconds" },
+        "event_name": { "from": "event_name", "type": "string", "default": "install" },
+        "ip": { "from": "ip", "type": "string" },
+        "app_id": { "from": "app_id", "type": "string" },
+        "app_name": { "from": "app_name", "type": "string" },
+        "idfa": { "from": "idfa", "type": "string", "transform": ["lower", "strip"] },
+        "gaid": { "from": "gaid", "type": "string", "transform": ["lower", "strip"] },
+        "click_id": { "from": "click_id", "type": "string" },
+        "is_impression_based": { "from": "is_imp", "type": "bool01" },
+        "is_attributed": { "from": "is_attributed", "type": "bool01" },
+        "campaign_name": { "from": "campaign_name", "type": "string" },
+        "is_retargeting": { "from": "is_reattr", "type": "bool01" },
+        "lang": { "from": "lang", "type": "string" },
+        "revenue": { "from": "revenue", "type": "decimal" },
+        "currency": { "from": "currency", "type": "string", "transform": ["upper"] },
+        "blocked_reason": { "from": "blocked-reason", "type": "string" },
+        "os": { "from": "os", "type": "string", "transform": ["lower"] }
+      }
+    },
+    {
+      "mmp_id": 3,
+      "name": "appmetrica",
+      "enabled": true,
+      "success_http_status": 200,
+      "always_200_after_parse": true,
+      "docs": [
+        "https://appmetrica.yandex.ru/docs/ru/mobile-tracking/s2s",
+        "https://appmetrica.yandex.ru/docs/ru/mobile-tracking/tracking-specification",
+        "https://appmetrica.yandex.ru/docs/ru/mobile-tracking/postback-specification"
+      ],
+      "outbound": {
+        "click_base": "https://redirect.appmetrica.yandex.com/serve/{tracking_id}",
+        "impression_base": "https://impression.appmetrica.yandex.com/serve/{tracking_id}",
+        "required_params": ["device_ip", "device_ua", "click_timestamp", "click_id"],
+        "noredirect_default": "1",
+        "max_lag_hours": 12
+      },
+      "postback_url_template": "https://<edge>/api/verificator/mmp?mmp_id=3&cloud_id=CLOUD_ID_VALUE&click_id={click_id}&transaction_id={transaction_id}&ts_event={conversion_timestamp}&ts_install={install_timestamp}&event_name={conversion_event_name}&event_value={conversion_event_json}&ip={click_ipv6}&app_id={app_package_name}&app_name={app_package_name}&idfa={ios_ifa}&gaid={google_aid}&oaid={oaid}&is_imp={attributed_touch_type}&match_type={match_type}&os={os_name}&lang={device_locale}&revenue={price}&currency={currency}&click_ts={click_timestamp}",
+      "mapping": {
+        "event_time": { "from": "ts_event", "type": "unix_seconds" },
+        "install_time": { "from": "ts_install", "type": "unix_seconds" },
+        "event_name": { "from": "event_name", "type": "string", "default": "install" },
+        "event_value": { "from": "event_value", "type": "string" },
+        "transaction_id": { "from": "transaction_id", "type": "string" },
+        "ip": { "from": "ip", "type": "string" },
+        "app_id": { "from": "app_id", "type": "string" },
+        "app_name": { "from": ["app_name", "app_id"], "type": "string" },
+        "idfa": { "from": "idfa", "type": "string", "transform": ["lower", "strip"] },
+        "gaid": { "from": "gaid", "type": "string", "transform": ["lower", "strip"] },
+        "oaid": { "from": "oaid", "type": "string", "transform": ["lower", "strip"] },
+        "click_id": { "from": "click_id", "type": "string" },
+        "is_impression_based": {
+          "from": "is_imp",
+          "type": "enum_bool",
+          "true_values": ["impression"]
+        },
+        "match_type": { "from": "match_type", "type": "string" },
+        "os": { "from": "os", "type": "string", "transform": ["lower"] },
+        "lang": { "from": "lang", "type": "string" },
+        "is_attributed": { "type": "const", "value": 1 },
+        "revenue": { "from": "revenue", "type": "decimal" },
+        "currency": { "from": "currency", "type": "string", "transform": ["upper"] }
+      }
+    },
+    {
+      "mmp_id": 4,
+      "name": "mytracker",
+      "enabled": true,
+      "mapping": {
+        "event_time": { "from": "ts_event", "type": "unix_seconds" },
+        "install_time": { "from": "ts_install", "type": "unix_seconds" },
+        "event_name": { "from": "event_name", "type": "string", "default": "install" },
+        "event_value": { "from": "event_value", "type": "string" },
+        "ip": { "from": "ip", "type": "string" },
+        "app_id": { "from": "app_id", "type": "string" },
+        "idfa": { "from": "idfa", "type": "string", "transform": ["lower", "strip"] },
+        "gaid": { "from": "gaid", "type": "string", "transform": ["lower", "strip"] },
+        "click_id": { "from": "click_id", "type": "string" },
+        "is_impression_based": { "from": "is_imp", "type": "bool01" },
+        "is_attributed": { "from": "is_attributed", "type": "bool01" },
+        "revenue": { "from": "revenue", "type": "decimal" },
+        "currency": { "from": "currency", "type": "string", "transform": ["upper"] },
+        "os": { "from": "os", "type": "string", "transform": ["lower"] },
+        "wifi": { "from": "wifi", "type": "string" }
+      }
+    }
+  ]
+}

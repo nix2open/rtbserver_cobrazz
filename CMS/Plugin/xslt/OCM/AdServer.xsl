@@ -529,6 +529,12 @@
 
 	<xsl:call-template name="AddService">
 	  <xsl:with-param name="service-path" select="$frontend-path"/>
+	  <xsl:with-param name="service-name" select="concat('tr', $pos, '-FCGIMmpServer')"/>
+	  <xsl:with-param name="service-type" select="'AdServer::Frontends::FCGIMmpServer'"/>
+	</xsl:call-template>
+
+	<xsl:call-template name="AddService">
+	  <xsl:with-param name="service-path" select="$frontend-path"/>
 	  <xsl:with-param name="service-name" select="concat('tr', $pos, '-FCGIRtbServer')"/>
 	  <xsl:with-param name="service-type" select="'AdServer::Frontends::FCGIRtbServer'"/>
 	</xsl:call-template>
@@ -1920,6 +1926,7 @@
           AdServer::Frontends::FCGIUserBindServer '"/>
           <xsl:value-of select="'AdServer::Frontends::FCGIRtbServer '"/>
           <xsl:value-of select="'AdServer::Frontends::FCGIActionServer '"/>
+          <xsl:value-of select="'AdServer::Frontends::FCGIMmpServer '"/>
           <xsl:value-of select="'AdServer::Frontends::FCGITrackServer '"/>
       </xsl:variable>
 
@@ -2059,6 +2066,7 @@
               AdServer::Frontends::FCGIUserBindServer '"/>
               <xsl:value-of select="'AdServer::Frontends::FCGIRtbServer '"/>
               <xsl:value-of select="'AdServer::Frontends::FCGIActionServer '"/>
+              <xsl:value-of select="'AdServer::Frontends::FCGIMmpServer '"/>
               <xsl:value-of select="'AdServer::Frontends::FCGITrackServer '"/>
             </xsl:with-param>
             <xsl:with-param name="slaves"

@@ -1114,6 +1114,17 @@
     </xsl:for-each>
   </cfg:ActionFeConfiguration>
 
+  <cfg:MmpFeConfiguration threads="16">
+    <cfg:UriList>
+      <cfg:Uri path="/api/verificator/mmp"/>
+      <cfg:Uri path="/api/verificator/mmp/click"/>
+    </cfg:UriList>
+    <xsl:call-template name="ConvertFrontendLogger">
+      <xsl:with-param name="logger-node" select="$action-module/cfg:logging"/>
+      <xsl:with-param name="default-log-level" select="$action-module-log-level"/>
+    </xsl:call-template>
+  </cfg:MmpFeConfiguration>
+
   <cfg:PassFeConfiguration threads="32">
     <xsl:attribute name="domain">http://<xsl:value-of select="$backend-content-domain"/></xsl:attribute>
     <xsl:if test="$adfrontend-https-enabled = 'true'">

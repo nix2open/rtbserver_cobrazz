@@ -159,6 +159,7 @@
 
 <xsl:variable name="fcgi-trackserver-log-path" select="'/log/FCGITrackServer/FCGITrackServer'"/>
 <xsl:variable name="fcgi-actionserver-log-path" select="'/log/FCGIActionServer/FCGIActionServer'"/>
+<xsl:variable name="fcgi-mmpserver-log-path" select="'/log/FCGIMmpServer/FCGIMmpServer'"/>
 
 <xsl:variable name="fcgi-rtbserver-log-path" select="'/log/FCGIRtbServer/FCGIRtbServer'"/>
 
@@ -387,6 +388,7 @@
 <xsl:variable name="def-fcgi-trackserver-port" select="$def-range-start + 95"/>
 <xsl:variable name="def-fcgi-trackserver-mon-port" select="$def-range-start + 195"/>
 <xsl:variable name="def-fcgi-actionserver-mon-port" select="$def-range-start + 198"/>
+<xsl:variable name="def-fcgi-mmpserver-mon-port" select="$def-range-start + 199"/>
 
 <xsl:variable name="def-storage-rw-buffer-size" select="10485760"/>
 <xsl:variable name="def-storage-rwlevel-max-size" select="104857600"/>

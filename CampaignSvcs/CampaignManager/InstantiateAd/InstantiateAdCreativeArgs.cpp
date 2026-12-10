@@ -280,6 +280,20 @@ namespace AdServer::CampaignSvcs::InstantiateAd
         return data->request_id.to_string();
       });
 
+    // Same value as REQUESTID: pass into MMP click URL as click_id.
+    add_processor(
+      CreativeTokens::MMP_CLICK_ID,
+      [](const InstantiateAdCreativeArgsProvider& provider)
+        -> std::optional<std::string> {
+        const auto& data = provider.context().creative_args_data;
+        if (!data)
+        {
+          return std::nullopt;
+        }
+
+        return data->request_id.to_string();
+      });
+
     add_processor(
       CreativeTokens::CLICK_METRIKA_PARAMS,
       [](const InstantiateAdCreativeArgsProvider& provider)

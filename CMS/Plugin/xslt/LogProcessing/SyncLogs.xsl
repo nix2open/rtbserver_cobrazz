@@ -1521,6 +1521,22 @@
                   select="$http-frontend-hosts"/></xsl:attribute>
               </cfg:hosts>
             </cfg:Route>
+            <cfg:Route type="RoundRobin">
+              <cfg:files destination="/MmpEvent"
+                source="FCGIMmpServer/Out/MmpEvent/MmpEvent_*"/>
+              <cfg:hosts destination="-non-used-hostname">
+                <xsl:attribute name="source"><xsl:value-of
+                  select="$http-frontend-hosts"/></xsl:attribute>
+              </cfg:hosts>
+            </cfg:Route>
+            <cfg:Route type="RoundRobin">
+              <cfg:files destination="/MmpClick"
+                source="FCGIMmpServer/Out/MmpClick/MmpClick_*"/>
+              <cfg:hosts destination="-non-used-hostname">
+                <xsl:attribute name="source"><xsl:value-of
+                  select="$http-frontend-hosts"/></xsl:attribute>
+              </cfg:hosts>
+            </cfg:Route>
           </xsl:if>
 
           <cfg:Route type="RoundRobin">

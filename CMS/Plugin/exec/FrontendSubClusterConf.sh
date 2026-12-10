@@ -299,6 +299,18 @@ then
 
   let "EXIT_CODE|=$?"
 
+  # FCGI MMP server
+  $EXEC/ServiceConf.sh \
+    --services-xpath "$HTTP_FRONTEND_XPATH" \
+    --app-xml "$APP_XML" \
+    --xsl "$XSLT_ROOT/Frontend/FCGIMmpServer.xsl" \
+    --out-file "FCGIMmpServerConfig.xml" \
+    --out-dir-suffix "$OUT_DIR_SUFFIX" \
+    --out-dir "$OUT_DIR" \
+    --plugin-root "$PLUGIN_ROOT"
+
+  let "EXIT_CODE|=$?"
+
   # RTB FCGI server
   for RTB_INDEX in 1
   do

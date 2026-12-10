@@ -26,6 +26,7 @@
       <xsd:element name="ClickFeConfiguration" type="ClickFeConfigurationType" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="ImprTrackFeConfiguration" type="ImprTrackFeConfigurationType" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="ActionFeConfiguration" type="ActionFeConfigurationType" minOccurs="0" maxOccurs="1"/>
+      <xsd:element name="MmpFeConfiguration" type="MmpFeConfigurationType" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="PassFeConfiguration" type="PassFeConfigurationType" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="PassPixelFeConfiguration" type="PassPixelFeConfigurationType" minOccurs="0" maxOccurs="1"/>
       <xsd:element name="WebStatFeConfiguration" type="WebStatFeConfigurationType" minOccurs="0" maxOccurs="1"/>
@@ -904,6 +905,19 @@
           use="required"/>
       </xsd:extension>
     </xsd:complexContent>
+  </xsd:complexType>
+
+  <xsd:complexType name="MmpFeConfigurationType">
+    <xsd:annotation>
+      <xsd:documentation>
+        MMP S2S postback frontend (docs/MMP_POSTBACK_SPEC.md).
+      </xsd:documentation>
+    </xsd:annotation>
+    <xsd:sequence>
+      <xsd:element name="UriList" type="UriListType"/>
+      <xsd:element name="Logger" type="FrontendLoggerType"/>
+    </xsd:sequence>
+    <xsd:attribute name="threads" type="xsd:nonNegativeInteger" use="required"/>
   </xsd:complexType>
 
   <xsd:complexType name="ActionFeConfigurationType">

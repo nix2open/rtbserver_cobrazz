@@ -31,6 +31,7 @@ target_link_libraries(FCGIServer
     ContentFrontend
     WebStatFrontend
     ActionFrontend
+    MmpFrontend
     UserBindFrontend
     PassFrontend
     PassPixelFrontend

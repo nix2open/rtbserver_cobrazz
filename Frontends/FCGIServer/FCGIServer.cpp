@@ -561,6 +561,10 @@ namespace AdServer::Frontends
         {
           modules.push_back(FrontendsPool::M_ACTION);
         }
+        else if (module_it->name() == "mmp")
+        {
+          modules.push_back(FrontendsPool::M_MMP);
+        }
         else if (module_it->name() == "userbind")
         {
           modules.push_back(FrontendsPool::M_USERBIND);

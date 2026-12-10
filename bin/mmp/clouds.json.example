@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "clouds": {
+    "example_cloud": {
+      "enabled": true,
+      "adv_account_id": 0,
+      "token": "",
+      "accept_organic": false,
+      "accept_rejected": false,
+      "accept_unattributed": false,
+      "accept_retargeting": true,
+      "allow_ifa_fallback": false,
+      "click_ttl_days": 7,
+      "install_event_names": ["install", "af_install"],
+      "event_aliases": {
+        "af_purchase": "purchase",
+        "purchase_success": "purchase"
+      },
+      "action_bridge": {
+        "enabled": false,
+        "events": {
+          "install": { "action_id": 0 },
+          "purchase": { "action_id": 0, "pass_revenue": true }
+        }
+      },
+      "appmetrica": {
+        "tracking_id": "REPLACE_WITH_TRACKING_ID",
+        "send_impressions": false
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ namespace AdServer::Frontends
       M_DIRECTORY,
       M_WEBSTAT,
       M_ACTION,
+      M_MMP,
       M_USERBIND,
       M_PASSBACK,
       M_PASSBACKPIXEL,

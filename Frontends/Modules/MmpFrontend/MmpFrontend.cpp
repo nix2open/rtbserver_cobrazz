@@ -101,7 +101,6 @@ namespace AdServer::Mmp
 
     add_child_object(event_logger_.in());
     add_child_object(click_store_.in());
-    activate_object();
   }
 
   void

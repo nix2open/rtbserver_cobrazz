@@ -26,6 +26,7 @@ namespace AdServer::LogProcessing
     write_string_as_csv(os, data.device_type) << ',';
     os << data.at << ',';
     os << data.bidfloor << ',';
+    os << data.pub_payout_price << ',';
     os << data.original_price << ',';
     os << data.model_price << ',';
     os << (data.has_model_price ? 1 : 0) << ',';

@@ -733,23 +733,38 @@ namespace AdServer::Bidding
           {
             // campaigns selected
             CampaignSvcs::RevenueDecimal sum_pub_ecpm = CampaignSvcs::RevenueDecimal::ZERO;
+            CampaignSvcs::RevenueDecimal sum_pub_payout = CampaignSvcs::RevenueDecimal::ZERO;
             for (std::size_t creative_i = 0;
                 creative_i < ad_slot_result.selected_creatives.size();
                 ++creative_i)
             {
+              const auto& cr = ad_slot_result.selected_creatives[creative_i];
               sum_pub_ecpm += GrpcAlgs::unpack_decimal<CampaignSvcs::RevenueDecimal>(
-                ad_slot_result.selected_creatives[creative_i].pub_ecpm);
+                cr.pub_ecpm);
+              if (!cr.pub_payout.empty())
+              {
+                sum_pub_payout += GrpcAlgs::unpack_decimal<CampaignSvcs::RevenueDecimal>(
+                  cr.pub_payout);
+              }
             }
 
             bid_frontend_->limit_max_cpm_(sum_pub_ecpm, request_info.publisher_account_ids);
+            if (sum_pub_payout != CampaignSvcs::RevenueDecimal::ZERO)
+            {
+              bid_frontend_->limit_max_cpm_(
+                sum_pub_payout, request_info.publisher_account_ids);
+            }
 
             // result price in RUB/1000, ecpm is in 0.01/1000
             CampaignSvcs::RevenueDecimal openrtb_price = CampaignSvcs::RevenueDecimal::div(
               sum_pub_ecpm,
               CampaignSvcs::RevenueDecimal(false, 100, 0));
+            const CampaignSvcs::RevenueDecimal pub_payout_openrtb =
+              CampaignSvcs::RevenueDecimal::div(
+                sum_pub_payout,
+                CampaignSvcs::RevenueDecimal(false, 100, 0));
 
-            // Bid-price service (docs/BID_PRICE_SPEC.md). Shadow keeps original;
-            // margin/optimal may lower/raise seatbid.bid.price. Yandex untouched.
+            // Stages: pub_payout → after_coef (openrtb_price) → BidPrice → sent.
             // Join key = creative RequestId (RImpression / track), not OpenRTB
             // bidrequest.id and not the slot-level request_id.
             try
@@ -764,6 +779,8 @@ namespace AdServer::Bidding
                 const String::SubString rid = rid_ostr.str();
                 const double original_price =
                   ::strtod(openrtb_price.str().c_str(), nullptr);
+                const double pub_payout_price =
+                  ::strtod(pub_payout_openrtb.str().c_str(), nullptr);
                 BidPrice::Input bp_in;
                 bp_in.request_id = std::string_view(rid.data(), rid.size());
                 bp_in.source_id = std::string_view(
@@ -845,6 +862,7 @@ namespace AdServer::Bidding
                   params.at = request_info.auction_type.has_value() ?
                     *request_info.auction_type : -1;
                   params.bidfloor = bp_in.bidfloor;
+                  params.pub_payout_price = pub_payout_price;
                   params.original_price = decision.original_price;
                   params.sent_price =
                     ::strtod(openrtb_price.str().c_str(), nullptr);

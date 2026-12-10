@@ -318,6 +318,12 @@ MIGRATIONS = (
     "ALTER TABLE RImpression ADD COLUMN IF NOT EXISTS after_coef "
     "SimpleAggregateFunction(any, Nullable(Float64))",
   ),
+  Migration(
+    11,
+    'bid_price_events_add_pub_payout_price',
+    "ALTER TABLE bid_price_events ADD COLUMN IF NOT EXISTS pub_payout_price "
+    "Float64 DEFAULT 0 AFTER bidfloor",
+  ),
 )
 
 
@@ -732,6 +738,7 @@ BID_PRICE_EVENTS_CREATE_TABLE_QUERY = (
   "device_type LowCardinality(String) DEFAULT '', "
   "at Int16 DEFAULT -1, "
   "bidfloor Float64 DEFAULT 0, "
+  "pub_payout_price Float64 DEFAULT 0, "
   "original_price Float64 DEFAULT 0, "
   "model_price Float64 DEFAULT 0, "
   "has_model_price UInt8 DEFAULT 0, "

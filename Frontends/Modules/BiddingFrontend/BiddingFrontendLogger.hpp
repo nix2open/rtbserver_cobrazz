@@ -126,10 +126,11 @@ namespace AdServer::Bidding
       Generics::MonoString reason;
       long at = -1;
       double bidfloor = 0;
-      double original_price = 0;
+      double pub_payout_price = 0; // before cost_coef
+      double original_price = 0; // after cost_coef, before BidPrice
       double model_price = 0;
       bool has_model_price = false;
-      double sent_price = 0;
+      double sent_price = 0; // after BidPrice
       unsigned long percent = 0;
       unsigned long engine_version = 0;
     };

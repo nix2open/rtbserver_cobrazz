@@ -94,9 +94,24 @@
 
 ## 4. Поведение на бид-пути
 
+Последовательная цепочка ставки (не параллельно):
+
+```text
+pub_payout → ×(1 + cost_coef) = after_coef → BidPrice → sent → SSP
+```
+
+- **cost_coef** применяется в CampaignManager (`get_bid_costs_`). **BidCost выключен**: low/top всегда `after_coef`, модель BidCost цену не подменяет.
+- **BidPrice** на FE режет уже `after_coef` (после `limit_max_cpm_`).
+- CM отдаёт FE `pub_payout` (до coef) и `pub_ecpm` (= after_coef). В логе BidPrice три цены (OpenRTB CPM):
+  - `pub_payout_price` — до cost_coef;
+  - `original_price` — после cost_coef, до BidPrice;
+  - `sent_price` — после BidPrice.
+- Экономия cost_coef = `(pub_payout − original)/1000` по победам treated (где coef снизил).
+- Экономия BidPrice = `(original − sent)/1000` по победам treated (где BidPrice снизил). Этапы считаются отдельно.
+
 Точка изменения: только OpenRTB-ветка, сразу после расчёта `openrtb_price` и до `bid_object.add_number(PRICE)`.
 
-`original` — ставка, которую FE отправил бы сегодня (уже после `limit_max_cpm_`), в тех же единицах, что `seatbid.bid.price` (CPM, `sum_pub_ecpm / 100`). Модель говорит в этих единицах, не во внутренних 0.01 CPM.
+`original` — ставка после cost_coef, которую FE отправил бы без BidPrice (уже после `limit_max_cpm_`), в тех же единицах, что `seatbid.bid.price` (CPM, `sum_pub_ecpm / 100`). Модель говорит в этих единицах, не во внутренних 0.01 CPM.
 
 Порядок:
 
@@ -199,7 +214,7 @@
 
 Отдельный async-лог, не в горячем ответе и не внутрь `RImpression`. Сброс пачкой, как InventorySample. Падение записи лога не влияет на ставку.
 
-Поля строки: `event_time`, `request_id`, `source_id`, `tag_id`, `size`, `format`, `country`, `device_type`, `at`, `bidfloor`, `original_price`, `model_price`, `sent_price`, `mode`, `percent`, `bucket`, `reason`, `won` (заполняет джойн, не FE).
+Поля строки: `event_time`, `request_id`, `source_id`, `tag_id`, `size`, `format`, `country`, `device_type`, `at`, `bidfloor`, `pub_payout_price`, `original_price`, `model_price`, `sent_price`, `mode`, `percent`, `bucket`, `reason`, `engine_version`, `won` (заполняет джойн, не FE).
 
 `bucket`: `treated` или `holdout`. `percent` — процент, который действовал на этот source в момент бида.
 
@@ -207,14 +222,17 @@
 
 Куда: SyncLogs → `click00.default.bid_price_events`, TTL **60 дней**.
 
-Джойн победы (только офлайн, для меток модели и отложенных карточек UI): `won = 1`,
-если `request_id` есть в **`default.RImpression`** (канонический лог показов; не
-`RImpression_recent`). Быстрый джойн по `bid_price_wins` каждые **1–5 мин** на hub; `RImpression` — только опциональный fallback (`BID_PRICE_WON_USE_RIMPRESSION=1`).
+Джойн победы (офлайн): `won = 1` только если `request_id` есть в
+**`default.RImpression`** (канонический лог показов; не `RImpression_recent`).
+`bid_price_wins` (Track nurl/imp) **не** ставит `won=1` сам — он завышает победы
+(пример `buz` 2026-12-09: ~53k ₽ «экономии» vs ~2.2k по RImpression).
 
-`RImpression` часто опаздывает на **15–30+ минут** относительно бида. Это нормально
-для обучения модели (брать сутки/часы с уже заполненным `won`), но **не** годится
-как «живой» win rate: в UI свежие строки остаются `won=-1` / «ещё нет сверки»,
-проигрыш (`won=0`) ставить только после grace ≥ 3 часов без показа.
+Скрипт `bin/bid_price_won_join.sh`: confirm из RImpression; demote ghost `won=1`
+без RImpression; `won=0` после grace **180 мин**. UI считает деньги/WR напрямую
+по наличию в RImpression. Ремонт истории: `bin/bid_price_won_repair.sh`.
+
+`RImpression` опаздывает на **15–30+ минут**. Свежие строки — `won=-1` /
+«ещё нет сверки»; проигрыш (`won=0`) после grace без показа.
 
 Писать строки только по source, у которых режим не `off` и процент > 0. И treated, и holdout: иначе не с чем сравнить win rate.
 
@@ -240,9 +258,11 @@
 
 Нагрузка на CH: win-строка ~5 полей, без URL/geo/каналов. Не писать Google/Yandex/share-price. Kill-switch: `/opt/foros/server/var/run/bid_price_win.disable`.
 
-Джойн (`bid_price_won_join.sh`): `won=1` если `request_id` есть в `bid_price_wins`; `won=0` после grace **10 минут** (не 3 часа). Cron: `*/5 * * * * root ...`.
+Джойн (`bid_price_won_join.sh`): `won=1` только из `RImpression`; demote ghost;
+`won=0` после grace **180 минут**. Cron: `*/5 * * * * root ...`.
+`bid_price_wins` — тонкий сигнал / `win_price`, не источник денежной метки won.
 
-UI и контроль читают `bid_price_events` (цены до/после + `won`) и при необходимости `win_price` через join к `bid_price_wins` по `request_id`. Сырой `RImpression` UI не сканирует.
+UI для ₽ и win rate сканирует `bid_price_events` ∩ `RImpression` по `request_id`.
 
 
 ## 8. UI
@@ -253,12 +273,14 @@ UI и контроль читают `bid_price_events` (цены до/после
 
 1. Период: сегодня / вчера / 7 дней. По умолчанию вчера.
 2. Фильтр источника (`source_id`) и режима.
-3. Карточки: бидов treated, бидов holdout, из treated ставка изменена, сумма `(original - sent)` по победам treated где ставку снизили, сумма `(sent - original)` по победам treated где ставку подняли, win rate treated, win rate holdout, число ошибок.
+3. Карточки: бидов treated/holdout, ставка изменена; средние CPM трёх этапов (`pub_payout` / after_coef / sent); экономия и доплата **cost_coef**; экономия и доплата **BidPrice**; win rate treated/holdout; ошибки.
 4. Таблица по `source_id`: те же числа, режим, процент. Рядом две колонки win rate: treated и holdout.
 5. Таблица ошибок: `reason` и количество. `kept`, `shadow` и `holdout` — не ошибки.
 6. Кнопка «Скачать CSV» текущей таблицы.
 
-«Сохранили» = сумма `(original_price - sent_price)` только по строкам `bucket=treated`, `won=1` и `sent < original`. Holdout в сумму не входит. «Потратили сверху» = сумма `(sent - original)` по treated-победам, где ставку подняли.
+Экономия BidPrice = Σ`(original_price - sent_price)/1000` по `treated`+`won=1` и `sent < original`.
+Экономия cost_coef = Σ`(pub_payout_price - original_price)/1000` по `treated`+`won=1` и `original < pub_payout`.
+Доплаты — зеркально, где этап поднял цену. BidCost выключен, его карточек нет.
 
 Пока джойн `won` не готов, карточки экономии показывают «ещё нет сверки с показами», а не ноль.
 

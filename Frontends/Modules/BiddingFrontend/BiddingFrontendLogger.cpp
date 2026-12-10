@@ -489,6 +489,7 @@ namespace AdServer::Bidding
       data.device_type.assign(params.device_type.data(), params.device_type.size());
       data.at = params.at;
       data.bidfloor = params.bidfloor;
+      data.pub_payout_price = params.pub_payout_price;
       data.original_price = params.original_price;
       data.model_price = params.model_price;
       data.has_model_price = params.has_model_price;

@@ -2158,92 +2158,19 @@ namespace AdServer::CampaignSvcs
       sum_campaigns_ecpm += it->ecpm_bid;
     }
 
-    RevenueDecimal sum_campaigns_imp_cost_system = RevenueDecimal::div(
-      sum_campaigns_ecpm,
-      ECPM_FACTOR,
-      Generics::DDR_FLOOR);
-
-    // Wire-space pipeline (coef applied once):
-    //   after_coef = pub_payout*(1+coef) → BidCost may replace → floor → done.
-    // Returned values are already wire-scale system eCPM (no later *coef).
+    // Wire-space pipeline (BidCost disabled):
+    //   after_coef = pub_payout*(1+coef) → floor → done.
+    // FE BidPrice shades this value next. Returned values are wire-scale system eCPM.
+    static_cast<void>(referer);
     const RevenueDecimal coef_factor = REVENUE_ONE + tag->cost_coef;
     const RevenueDecimal floor_wire_ecpm_system = RevenueDecimal::mul(
       min_pub_ecpm_system, coef_factor, Generics::DMR_CEIL);
     const RevenueDecimal after_coef_ecpm_system = std::max(
       RevenueDecimal::mul(sum_campaigns_ecpm, coef_factor, Generics::DMR_CEIL),
       floor_wire_ecpm_system);
-    const RevenueDecimal after_coef_imp_system = RevenueDecimal::mul(
-      sum_campaigns_imp_cost_system, coef_factor, Generics::DMR_CEIL);
 
     low_predicted_pub_ecpm_system = after_coef_ecpm_system;
     top_predicted_pub_ecpm_system = after_coef_ecpm_system;
-
-    Commons::Optional<BidCostProvider::RequestParams> bid_request_params;
-
-    const bool cpc_bidcost_low =
-      cpc_buying_.target_cpc_active() && cpc_buying_.cpc_use_bidcost_low;
-
-    for (CampaignSelectionDataList::const_iterator it = selected_campaigns.begin();
-      it != selected_campaigns.end();
-      ++it)
-    {
-      const bool use_low_cell =
-        it->campaign->ccg_rate_type == CR_MAXBID ||
-        (cpc_bidcost_low && it->campaign->ccg_rate_type == CR_CPC);
-
-      if (use_low_cell)
-      {
-        ConstBidCostProvider_var bid_cost_provider = bid_cost_provider_.get();
-        if (bid_cost_provider)
-        {
-          if (!bid_request_params.has_value())
-          {
-            bid_request_params = BidCostProvider::RequestParams();
-            init_bid_request_params(*bid_request_params, referer, tag);
-          }
-
-          AdServer::Commons::Optional<RevenueDecimal> local_low =
-            bid_cost_provider->get_bid_cost(
-              *bid_request_params,
-              LOW_ALLOWABLE_LOSE_WIN_PERCENTAGE,
-              after_coef_imp_system);
-          if (local_low.has_value())
-          {
-            // BidCost decides the wire bid; only enforce SSP floor.
-            low_predicted_pub_ecpm_system = std::max(
-              RevenueDecimal::mul(*local_low, ECPM_FACTOR, Generics::DMR_CEIL),
-              floor_wire_ecpm_system);
-          }
-
-          break;
-        }
-      }
-    }
-
-    if (!selected_campaigns.empty())
-    {
-      ConstBidCostProvider_var bid_cost_provider = bid_cost_provider_.get();
-      if (bid_cost_provider)
-      {
-        if (!bid_request_params.has_value())
-        {
-          bid_request_params = BidCostProvider::RequestParams();
-          init_bid_request_params(*bid_request_params, referer, tag);
-        }
-
-        AdServer::Commons::Optional<RevenueDecimal> local_top =
-          bid_cost_provider->get_bid_cost(
-            *bid_request_params,
-            TOP_ALLOWABLE_LOSE_WIN_PERCENTAGE,
-            after_coef_imp_system);
-        if (local_top.has_value())
-        {
-          top_predicted_pub_ecpm_system = std::max(
-            RevenueDecimal::mul(*local_top, ECPM_FACTOR, Generics::DMR_CEIL),
-            floor_wire_ecpm_system);
-        }
-      }
-    }
   }
 
   AdServer::Commons::Awaitable<bool>
@@ -2549,7 +2476,7 @@ namespace AdServer::CampaignSvcs
           cs_result.revenue = it->track_impr ? RevenueDecimal::ZERO : it->campaign->imp_revenue;
           cs_result.ecpm = it->ecpm;
 
-          // Preserve campaign bid before BidCost / explore shade (pub_payout basis).
+          // Preserve campaign bid before explore shade (pub_payout basis; BidCost off).
           it->pub_payout_ecpm = it->ecpm_bid;
 
           const RevenueDecimal coef_factor = REVENUE_ONE + tag->cost_coef;
@@ -2577,7 +2504,7 @@ namespace AdServer::CampaignSvcs
             }
             else
             {
-              // get_bid_costs_ returns wire-scale eCPM (coef already applied once).
+              // get_bid_costs_ returns after_coef eCPM (BidCost disabled; low==top).
               RevenueDecimal wire_ecpm_system = slot_top_predicted_pub_ecpm_system;
               if (it->campaign->ccg_rate_type == CR_MAXBID ||
                 (cpc_buying_.target_cpc_active() &&
@@ -2639,6 +2566,13 @@ namespace AdServer::CampaignSvcs
           }
 
           cs_result.pub_ecpm = cs_result_pub_ecpm;
+          {
+            const RevenueDecimal pub_payout_system =
+              it->pub_payout_ecpm != RevenueDecimal::ZERO ?
+                it->pub_payout_ecpm : it->ecpm_bid;
+            cs_result.pub_payout =
+              tag->site->account->currency->from_system_currency(pub_payout_system);
+          }
           cs_result.ccid = it->creative->ccid;
           cs_result.creative_size = ad_selection_result.tag_size->size->protocol_name;
           cs_result.click_url = it->click_url;

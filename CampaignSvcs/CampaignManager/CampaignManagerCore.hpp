@@ -695,6 +695,8 @@ namespace AdServer::CampaignSvcs
       RevenueDecimal revenue = RevenueDecimal::ZERO;
       RevenueDecimal ecpm = RevenueDecimal::ZERO;
       RevenueDecimal pub_ecpm = RevenueDecimal::ZERO;
+      // Campaign pub_payout before cost_coef (same scale as pub_ecpm).
+      RevenueDecimal pub_payout = RevenueDecimal::ZERO;
       std::string click_url;
       std::string destination_url;
       std::string creative_version_id;

@@ -46,6 +46,7 @@ namespace AdServer::Bidding::CampaignManager
     std::string revenue;
     std::string ecpm;
     std::string pub_ecpm;
+    std::string pub_payout; // before cost_coef; same scale as pub_ecpm
     std::string click_url;
     std::string destination_url;
     std::string creative_version_id;

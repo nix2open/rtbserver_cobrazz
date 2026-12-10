@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS default.bid_price_events
   device_type LowCardinality(String) DEFAULT '',
   at Int16 DEFAULT -1,
   bidfloor Float64 DEFAULT 0,
+  pub_payout_price Float64 DEFAULT 0,
   original_price Float64 DEFAULT 0,
   model_price Float64 DEFAULT 0,
   has_model_price UInt8 DEFAULT 0,

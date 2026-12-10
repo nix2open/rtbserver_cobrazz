@@ -670,6 +670,7 @@ namespace AdServer::CampaignSvcs
       pack_revenue_decimal(source.revenue, *target.mutable_revenue());
       pack_revenue_decimal(source.ecpm, *target.mutable_ecpm());
       pack_revenue_decimal(source.pub_ecpm, *target.mutable_pub_ecpm());
+      pack_revenue_decimal(source.pub_payout, *target.mutable_pub_payout());
       target.set_click_url(source.click_url);
       target.set_destination_url(source.destination_url);
       target.set_creative_version_id(source.creative_version_id);

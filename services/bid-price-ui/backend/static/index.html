@@ -231,10 +231,10 @@
       <div id="error" class="err" hidden></div>
       <div id="cards" class="cards"></div>
       <p class="currency-note">
-        FE «Сэкономили» / «Доплата» — BidPrice shade
-        (<code>original − sent</code>). BidCost — отдельно:
-        <code>after_coef − bid_price</code> по показам RImpression.
-        Везде <code>₽ = ΔCPM / 1000</code>.
+        Три этапа: <code>pub_payout</code> → <code>after_coef</code> (= original) →
+        <code>sent</code> (после BidPrice). Деньги и win rate — только по показам
+        в <code>RImpression</code> (не по nurl/BidPriceWin). BidCost выключен.
+        <code>₽ = ΔCPM / 1000</code>.
       </p>
       <h2>По источникам</h2>
       <div id="sources"></div>
@@ -412,14 +412,20 @@
         'Контрольная группа (holdout): тот же source, но вне доли percent. Ставка как без оптимизации — база для сравнения win rate.',
       changed:
         'Сколько treated-бидов ушли в ответ с ценой, отличной от исходной (sent ≠ original). В shadow обычно 0.',
+      avg_pub_payout:
+        'Средний CPM на победах treated до cost_coef (pub_payout).',
+      avg_after_coef:
+        'Средний CPM на победах treated после cost_coef, до BidPrice (original_price).',
+      avg_sent:
+        'Средний CPM на победах treated после BidPrice (sent_price).',
+      coef_saved:
+        'Экономия cost_coef: Σ(pub_payout − after_coef)/1000 по победам treated, где coef снизил ставку.',
+      coef_overspend:
+        'Доплата cost_coef: Σ(after_coef − pub_payout)/1000 по победам treated, где coef поднял ставку.',
       saved:
-        'Сколько рублей сэкономили на выкупленных показах: по каждой победе treated, где ставку снизили, (original_CPM − sent_CPM) / 1000, затем сумма. Пример: было 30 ₽ CPM, отправили 20 → экономия 0,01 ₽ за показ.',
+        'Экономия только BidPrice: Σ(original − sent)/1000 по победам treated, где снизили. Эффект cost_coef сюда не входит.',
       overspend:
-        'Сколько рублей доплатили на победах treated, где ставку подняли (optimal): сумма (sent_CPM − original_CPM) / 1000.',
-      bidcost_saved:
-        'Экономия BidCost по показам: after_coef (pub_payout×(1+cost_coef)) минус wire bid_price, только где срезали. ₽ = Σ(ΔCPM)/1000. Не путать с FE «Сэкономили».',
-      bidcost_overspend:
-        'Доплата BidCost по показам: где wire bid_price выше after_coef (модель подняла ставку). ₽ = Σ(bid_price − after_coef)/1000.',
+        'Доплата только BidPrice (optimal): Σ(sent − original)/1000 по победам treated, где ставку подняли.',
       wr_treated:
         'Win rate тестовой группы: доля побед среди treated-бидов после сверки с показами.',
       wr_holdout:
@@ -601,7 +607,7 @@
           $('cards').innerHTML = `<div class="empty">${sum.message || 'нет данных'}</div>`;
         } else {
           const c = sum.cards || {};
-          const notes = [c.saved_note, c.bidcost_note].filter(Boolean);
+          const notes = [c.saved_note, c.coef_note].filter(Boolean);
           if (notes.length) {
             $('note').hidden = false;
             $('note').textContent = notes.join(' · ');
@@ -609,14 +615,18 @@
             $('note').hidden = true;
             $('note').textContent = '';
           }
+          const cpm = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : fmt(v, 2));
           $('cards').innerHTML = [
             card('Тестовая группа', fmt(c.treated_bids), 'treated'),
             card('Контроль (holdout)', fmt(c.holdout_bids), 'holdout'),
             card('Ставка изменена', fmt(c.treated_changed), 'changed'),
-            card('Сэкономили', money(c.saved, c.saved_note), 'saved', MONEY_UNIT),
-            card('Доплата', money(c.overspend, c.saved_note), 'overspend', MONEY_UNIT),
-            card('BidCost сэкономили', money(c.bidcost_saved, c.bidcost_note), 'bidcost_saved', MONEY_UNIT),
-            card('BidCost доплата', money(c.bidcost_overspend, c.bidcost_note), 'bidcost_overspend', MONEY_UNIT),
+            card('Ср. до coef', cpm(c.avg_pub_payout), 'avg_pub_payout', 'CPM'),
+            card('Ср. после coef', cpm(c.avg_after_coef), 'avg_after_coef', 'CPM'),
+            card('Ср. после BidPrice', cpm(c.avg_sent), 'avg_sent', 'CPM'),
+            card('Экономия coef', money(c.coef_saved, c.coef_note), 'coef_saved', MONEY_UNIT),
+            card('Доплата coef', money(c.coef_overspend, c.coef_note), 'coef_overspend', MONEY_UNIT),
+            card('Экономия BidPrice', money(c.saved, c.saved_note), 'saved', MONEY_UNIT),
+            card('Доплата BidPrice', money(c.overspend, c.saved_note), 'overspend', MONEY_UNIT),
             card('Win rate теста', pct(c.win_rate_treated), 'wr_treated'),
             card('Win rate контроля', pct(c.win_rate_holdout), 'wr_holdout'),
             card('Ошибки', fmt(c.errors), 'errors'),

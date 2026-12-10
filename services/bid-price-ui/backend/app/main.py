@@ -78,55 +78,14 @@ def _filters_sql(
   return " ".join(parts)
 
 
-def _bidcost_cards(
-  ch: Any,
-  settings: Any,
-  d0: date,
-  d1: date,
-) -> tuple[dict[str, Any], int, Optional[str]]:
-  """BidCost shade vs after_coef from RImpression (signed; not FE BidPrice)."""
-  rim = settings.clickhouse_rimpression_table
-  sql = f"""
-SELECT
-  sumIf(after_coef - bid_price,
-        isNotNull(after_coef) AND after_coef > 0
-        AND isNotNull(bid_price) AND bid_price < after_coef) AS bidcost_saved,
-  sumIf(bid_price - after_coef,
-        isNotNull(after_coef) AND after_coef > 0
-        AND isNotNull(bid_price) AND bid_price > after_coef) AS bidcost_overspend,
-  countIf(isNotNull(after_coef) AND after_coef > 0) AS after_coef_rows
-FROM {rim}
-WHERE toDate(timestamp) >= toDate('{d0}') AND toDate(timestamp) <= toDate('{d1}')
-"""
-  try:
-    rows, ms = ch.query(sql)
-  except Exception as exc:
-    return (
-      {
-        "bidcost_saved_cpm": 0.0,
-        "bidcost_overspend_cpm": 0.0,
-        "bidcost_saved": 0.0,
-        "bidcost_overspend": 0.0,
-        "bidcost_note": f"BidCost метрика недоступна: {exc}",
-      },
-      0,
-      str(exc),
-    )
-  row = rows[0] if rows else {}
-  saved_cpm = float(row.get("bidcost_saved") or 0)
-  over_cpm = float(row.get("bidcost_overspend") or 0)
-  n = int(row.get("after_coef_rows") or 0)
-  note = None if n > 0 else "нет after_coef (ждём RIM)"
+def _rim_win_sql(rim_table: str, d0: date, d1: date) -> str:
+  """Paid-impression confirm: BidPriceWin alone over-marks wins."""
   return (
-    {
-      "bidcost_saved_cpm": saved_cpm,
-      "bidcost_overspend_cpm": over_cpm,
-      "bidcost_saved": saved_cpm / 1000.0,
-      "bidcost_overspend": over_cpm / 1000.0,
-      "bidcost_note": note,
-    },
-    ms,
-    None,
+    f"request_id IN ("
+    f"SELECT request_id FROM {rim_table} "
+    f"WHERE toDate(timestamp) >= toDate('{d0}') "
+    f"AND toDate(timestamp) <= toDate('{d1}')"
+    f")"
   )
 
 
@@ -160,17 +119,32 @@ def summary(
   d0, d1 = _period_bounds(period)
   filt = _filters_sql(source_id, mode)
   table = settings.clickhouse_table
+  rim = settings.clickhouse_rimpression_table
+  rim_win = _rim_win_sql(rim, d0, d1)
   sql = f"""
 SELECT
   countIf(bucket = 'treated') AS treated_bids,
   countIf(bucket = 'holdout') AS holdout_bids,
   countIf(bucket = 'treated' AND sent_price != original_price) AS treated_changed,
   sumIf(original_price - sent_price,
-        bucket = 'treated' AND won = 1 AND sent_price < original_price) AS saved,
+        bucket = 'treated' AND {rim_win} AND sent_price < original_price) AS saved,
   sumIf(sent_price - original_price,
-        bucket = 'treated' AND won = 1 AND sent_price > original_price) AS overspend,
-  countIf(bucket = 'treated' AND won = 1) AS treated_wins,
-  countIf(bucket = 'holdout' AND won = 1) AS holdout_wins,
+        bucket = 'treated' AND {rim_win} AND sent_price > original_price) AS overspend,
+  sumIf(pub_payout_price - original_price,
+        bucket = 'treated' AND {rim_win}
+        AND pub_payout_price > 0 AND original_price < pub_payout_price) AS coef_saved,
+  sumIf(original_price - pub_payout_price,
+        bucket = 'treated' AND {rim_win}
+        AND pub_payout_price > 0 AND original_price > pub_payout_price) AS coef_overspend,
+  countIf(bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS coef_stage_wins,
+  avgIf(pub_payout_price,
+        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_pub_payout,
+  avgIf(original_price,
+        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_after_coef,
+  avgIf(sent_price,
+        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_sent,
+  countIf(bucket = 'treated' AND {rim_win}) AS treated_wins,
+  countIf(bucket = 'holdout' AND {rim_win}) AS holdout_wins,
   countIf(won = -1) AS won_pending,
   countIf(reason IN {ERROR_REASONS}) AS errors
 FROM {table}
@@ -196,9 +170,12 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
     }
   pending = int(row.get("won_pending") or 0)
   # Prices in the log are OpenRTB CPM. One win ≈ one impression → ₽ = ΔCPM / 1000.
+  # Stages: pub_payout → after_coef (original) → BidPrice (sent). BidCost off.
   saved_cpm = float(row.get("saved") or 0)
   overspend_cpm = float(row.get("overspend") or 0)
-  bidcost, ms_bc, _ = _bidcost_cards(ch, settings, d0, d1)
+  coef_saved_cpm = float(row.get("coef_saved") or 0)
+  coef_over_cpm = float(row.get("coef_overspend") or 0)
+  coef_wins = int(row.get("coef_stage_wins") or 0)
   cards = {
     "treated_bids": treated,
     "holdout_bids": holdout,
@@ -207,8 +184,18 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
     "overspend_cpm": overspend_cpm,
     "saved": saved_cpm / 1000.0,
     "overspend": overspend_cpm / 1000.0,
+    "coef_saved_cpm": coef_saved_cpm,
+    "coef_overspend_cpm": coef_over_cpm,
+    "coef_saved": coef_saved_cpm / 1000.0,
+    "coef_overspend": coef_over_cpm / 1000.0,
+    "avg_pub_payout": float(row.get("avg_pub_payout") or 0),
+    "avg_after_coef": float(row.get("avg_after_coef") or 0),
+    "avg_sent": float(row.get("avg_sent") or 0),
     "currency": "RUB",
-    "money_note": "₽ = сумма (ΔCPM) / 1000 по победам (1 показ)",
+    "money_note": (
+      "₽ = Σ(ΔCPM)/1000 по победам, подтверждённым RImpression "
+      "(не BidPriceWin/nurl)"
+    ),
     "win_rate_treated": (
       float(row.get("treated_wins") or 0) / treated if treated else 0.0
     ),
@@ -221,14 +208,17 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
       "ещё нет сверки с показами" if pending == treated + holdout and pending > 0
       else None
     ),
-    **bidcost,
+    "coef_note": (
+      None if coef_wins > 0
+      else "нет pub_payout_price (нужен релиз CM+FE с 3 этапами)"
+    ),
   }
   return {
     "period": period,
     "from": str(d0),
     "to": str(d1),
     "empty": False,
-    "elapsed_ms": ms + ms_bc,
+    "elapsed_ms": ms,
     "cards": cards,
   }
 
@@ -244,6 +234,8 @@ def by_source(
   d0, d1 = _period_bounds(period)
   filt = _filters_sql(source_id, mode)
   table = settings.clickhouse_table
+  rim = settings.clickhouse_rimpression_table
+  rim_win = _rim_win_sql(rim, d0, d1)
   sql = f"""
 SELECT
   source_id,
@@ -253,14 +245,14 @@ SELECT
   countIf(bucket = 'holdout') AS holdout_bids,
   countIf(bucket = 'treated' AND sent_price != original_price) AS treated_changed,
   sumIf(original_price - sent_price,
-        bucket = 'treated' AND won = 1 AND sent_price < original_price) AS saved,
+        bucket = 'treated' AND {rim_win} AND sent_price < original_price) AS saved,
   sumIf(sent_price - original_price,
-        bucket = 'treated' AND won = 1 AND sent_price > original_price) AS overspend,
+        bucket = 'treated' AND {rim_win} AND sent_price > original_price) AS overspend,
   if(countIf(bucket = 'treated') = 0, 0,
-     countIf(bucket = 'treated' AND won = 1) / countIf(bucket = 'treated'))
+     countIf(bucket = 'treated' AND {rim_win}) / countIf(bucket = 'treated'))
     AS win_rate_treated,
   if(countIf(bucket = 'holdout') = 0, 0,
-     countIf(bucket = 'holdout' AND won = 1) / countIf(bucket = 'holdout'))
+     countIf(bucket = 'holdout' AND {rim_win}) / countIf(bucket = 'holdout'))
     AS win_rate_holdout,
   countIf(reason IN {ERROR_REASONS}) AS errors
 FROM {table}

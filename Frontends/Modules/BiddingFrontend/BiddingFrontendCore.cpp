@@ -474,6 +474,10 @@ namespace AdServer::Bidding
           dst_creative.revenue = src_creative.revenue().value();
           dst_creative.ecpm = src_creative.ecpm().value();
           dst_creative.pub_ecpm = src_creative.pub_ecpm().value();
+          if (src_creative.has_pub_payout())
+          {
+            dst_creative.pub_payout = src_creative.pub_payout().value();
+          }
           dst_creative.click_url = src_creative.click_url();
           dst_creative.destination_url = src_creative.destination_url();
           dst_creative.creative_version_id = src_creative.creative_version_id();

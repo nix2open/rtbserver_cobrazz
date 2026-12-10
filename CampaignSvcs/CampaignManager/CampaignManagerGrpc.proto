@@ -414,6 +414,8 @@ message CreativeSelectResult {
   uint32 expanding = 17;
   // From Billing check_available_bid: today_amount / daily_budget (CCG).
   double daily_fill_ratio = 18 [features.field_presence = EXPLICIT];
+  // Campaign bid before cost_coef (same scale as pub_ecpm).
+  DecimalInfo pub_payout = 19;
 }
 
 message CreativeSelectDebugInfo {

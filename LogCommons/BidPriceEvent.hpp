@@ -22,10 +22,12 @@ namespace AdServer::LogProcessing
     std::string device_type;
     long at = -1; // -1 = unknown / missing
     double bidfloor = 0;
-    double original_price = 0;
+    // Stage prices (OpenRTB CPM): pub_payout → after_coef → BidPrice.
+    double pub_payout_price = 0; // before cost_coef
+    double original_price = 0; // after cost_coef, before BidPrice
     double model_price = 0;
     bool has_model_price = false;
-    double sent_price = 0;
+    double sent_price = 0; // after BidPrice
     std::string mode;
     unsigned long percent = 0;
     std::string bucket;
@@ -49,8 +51,8 @@ namespace AdServer::LogProcessing
     csv_header()
     {
       return "Timestamp,RequestID,SourceID,TagID,Size,Format,Country,DeviceType,"
-        "At,Bidfloor,OriginalPrice,ModelPrice,HasModelPrice,SentPrice,Mode,"
-        "Percent,Bucket,Reason,EngineVersion,Won";
+        "At,Bidfloor,PubPayoutPrice,OriginalPrice,ModelPrice,HasModelPrice,SentPrice,"
+        "Mode,Percent,Bucket,Reason,EngineVersion,Won";
     }
 
     static std::ostream&

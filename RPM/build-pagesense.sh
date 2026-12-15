@@ -42,6 +42,7 @@ License: Commercial
 Summary: x
 Source0: foros-pagesense-programmatic-%{version}.tar.gz
 BuildRoot: %(mktemp -ud %{_tmppath}/%{name}-%{version}-%{release}-XXXXXX)
+Provides: foros-pagesense = %{version}-%{release}
 
 %description
 

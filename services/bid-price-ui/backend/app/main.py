@@ -57,6 +57,24 @@ def _period_bounds(period: str) -> tuple[date, date]:
   today = date.today()
   if period == "today":
     return today, today
+  if period == "yesterday":
+    y = today - timedelta(days=1)
+    return y, y
+  if period == "this_week":
+    # ISO week: Monday..today (inclusive)
+    start = today - timedelta(days=today.weekday())
+    return start, today
+  if period == "last_week":
+    this_monday = today - timedelta(days=today.weekday())
+    start = this_monday - timedelta(days=7)
+    end = this_monday - timedelta(days=1)
+    return start, end
+  if period == "this_month":
+    return today.replace(day=1), today
+  if period == "last_month":
+    first_this = today.replace(day=1)
+    end = first_this - timedelta(days=1)
+    return end.replace(day=1), end
   if period == "7d":
     return today - timedelta(days=6), today
   # default: yesterday
@@ -64,28 +82,63 @@ def _period_bounds(period: str) -> tuple[date, date]:
   return y, y
 
 
+def _resolve_range(
+  period: Optional[str],
+  date_from: Optional[date],
+  date_to: Optional[date],
+) -> tuple[date, date, str]:
+  """Inclusive [date_from, date_to]. Explicit dates override period presets."""
+  if date_from is not None or date_to is not None:
+    if date_from is None or date_to is None:
+      raise HTTPException(
+        status_code=400,
+        detail="Укажите обе даты: date_from и date_to",
+      )
+    if date_from > date_to:
+      raise HTTPException(
+        status_code=400,
+        detail="date_from должен быть ≤ date_to",
+      )
+    label = "custom" if date_from != date_to else str(date_from)
+    return date_from, date_to, label
+  p = period or "yesterday"
+  d0, d1 = _period_bounds(p)
+  return d0, d1, p
+
+
 def _filters_sql(
   source_id: Optional[str],
   mode: Optional[str],
+  alias: str = "",
 ) -> str:
+  prefix = f"{alias}." if alias else ""
   parts: list[str] = []
   if source_id:
     safe = source_id.replace("'", "\\'")
-    parts.append(f"AND source_id = '{safe}'")
+    parts.append(f"AND {prefix}source_id = '{safe}'")
   if mode:
     safe = mode.replace("'", "\\'")
-    parts.append(f"AND mode = '{safe}'")
+    parts.append(f"AND {prefix}mode = '{safe}'")
   return " ".join(parts)
 
 
-def _rim_win_sql(rim_table: str, d0: date, d1: date) -> str:
-  """Paid-impression confirm: BidPriceWin alone over-marks wins."""
+def _num(value: Any, default: float = 0.0) -> float:
+  try:
+    out = float(value if value is not None else default)
+  except (TypeError, ValueError):
+    return default
+  if out != out:  # NaN
+    return default
+  return out
+
+
+def _rim_join_sql(rim_table: str, d0: date, d1: date) -> str:
+  """One hash-join against RImpression_recent (not repeated IN in sumIf)."""
   return (
-    f"request_id IN ("
+    f"LEFT ANY JOIN ("
     f"SELECT request_id FROM {rim_table} "
-    f"WHERE toDate(timestamp) >= toDate('{d0}') "
-    f"AND toDate(timestamp) <= toDate('{d1}')"
-    f")"
+    f"WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')"
+    f") AS w USING (request_id)"
   )
 
 
@@ -110,46 +163,63 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/summary")
 def summary(
-  period: str = Query("yesterday", pattern="^(today|yesterday|7d)$"),
+  period: str = Query(
+    "yesterday",
+    pattern="^(today|yesterday|this_week|last_week|this_month|last_month|7d)$",
+  ),
+  date_from: Optional[date] = Query(None, description="Inclusive start (YYYY-MM-DD)"),
+  date_to: Optional[date] = Query(None, description="Inclusive end (YYYY-MM-DD)"),
   source_id: Optional[str] = None,
   mode: Optional[str] = None,
 ) -> dict[str, Any]:
   settings = get_settings()
   ch = get_ch(settings)
-  d0, d1 = _period_bounds(period)
-  filt = _filters_sql(source_id, mode)
+  d0, d1, period_label = _resolve_range(period, date_from, date_to)
+  filt = _filters_sql(source_id, mode, alias="e")
   table = settings.clickhouse_table
   rim = settings.clickhouse_rimpression_table
-  rim_win = _rim_win_sql(rim, d0, d1)
+  rim_join = _rim_join_sql(rim, d0, d1)
+  # Win = row matched in RImpression_recent (single hash join, not won=1 column).
+  win = "w.request_id != ''"
   sql = f"""
 SELECT
-  countIf(bucket = 'treated') AS treated_bids,
-  countIf(bucket = 'holdout') AS holdout_bids,
-  countIf(bucket = 'treated' AND sent_price != original_price) AS treated_changed,
-  sumIf(original_price - sent_price,
-        bucket = 'treated' AND {rim_win} AND sent_price < original_price) AS saved,
-  sumIf(sent_price - original_price,
-        bucket = 'treated' AND {rim_win} AND sent_price > original_price) AS overspend,
-  sumIf(pub_payout_price - original_price,
-        bucket = 'treated' AND {rim_win}
-        AND pub_payout_price > 0 AND original_price < pub_payout_price) AS coef_saved,
-  sumIf(original_price - pub_payout_price,
-        bucket = 'treated' AND {rim_win}
-        AND pub_payout_price > 0 AND original_price > pub_payout_price) AS coef_overspend,
-  countIf(bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS coef_stage_wins,
-  avgIf(pub_payout_price,
-        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_pub_payout,
-  avgIf(original_price,
-        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_after_coef,
-  avgIf(sent_price,
-        bucket = 'treated' AND {rim_win} AND pub_payout_price > 0) AS avg_sent,
-  countIf(bucket = 'treated' AND {rim_win}) AS treated_wins,
-  countIf(bucket = 'holdout' AND {rim_win}) AS holdout_wins,
-  countIf(won = -1) AS won_pending,
-  countIf(reason IN {ERROR_REASONS}) AS errors
-FROM {table}
-WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
+  countIf(e.bucket = 'treated') AS treated_bids,
+  countIf(e.bucket = 'holdout') AS holdout_bids,
+  countIf(e.bucket = 'treated' AND e.sent_price != e.original_price)
+    AS treated_changed,
+  sumIf(e.original_price - e.sent_price,
+        e.bucket = 'treated' AND {win} AND e.sent_price < e.original_price)
+    AS saved,
+  sumIf(e.sent_price - e.original_price,
+        e.bucket = 'treated' AND {win} AND e.sent_price > e.original_price)
+    AS overspend,
+  sumIf(e.pub_payout_price - e.original_price,
+        e.bucket = 'treated' AND {win}
+        AND e.pub_payout_price > 0 AND e.original_price < e.pub_payout_price)
+    AS coef_saved,
+  sumIf(e.original_price - e.pub_payout_price,
+        e.bucket = 'treated' AND {win}
+        AND e.pub_payout_price > 0 AND e.original_price > e.pub_payout_price)
+    AS coef_overspend,
+  countIf(e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+    AS coef_stage_wins,
+  avgIf(e.pub_payout_price,
+        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+    AS avg_pub_payout,
+  avgIf(e.original_price,
+        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+    AS avg_after_coef,
+  avgIf(e.sent_price,
+        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0) AS avg_sent,
+  countIf(e.bucket = 'treated' AND {win}) AS treated_wins,
+  countIf(e.bucket = 'holdout' AND {win}) AS holdout_wins,
+  countIf(e.won = -1) AS won_pending,
+  countIf(e.reason IN {ERROR_REASONS}) AS errors
+FROM {table} AS e
+{rim_join}
+WHERE e.event_date >= toDate('{d0}') AND e.event_date <= toDate('{d1}')
   {filt}
+SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
 """
   try:
     rows, ms = ch.query(sql)
@@ -160,7 +230,7 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
   holdout = int(row.get("holdout_bids") or 0)
   if treated == 0 and holdout == 0:
     return {
-      "period": period,
+      "period": period_label,
       "from": str(d0),
       "to": str(d1),
       "empty": True,
@@ -169,12 +239,14 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
       "cards": {},
     }
   pending = int(row.get("won_pending") or 0)
+  treated_wins = int(row.get("treated_wins") or 0)
+  holdout_wins = int(row.get("holdout_wins") or 0)
   # Prices in the log are OpenRTB CPM. One win ≈ one impression → ₽ = ΔCPM / 1000.
   # Stages: pub_payout → after_coef (original) → BidPrice (sent). BidCost off.
-  saved_cpm = float(row.get("saved") or 0)
-  overspend_cpm = float(row.get("overspend") or 0)
-  coef_saved_cpm = float(row.get("coef_saved") or 0)
-  coef_over_cpm = float(row.get("coef_overspend") or 0)
+  saved_cpm = _num(row.get("saved"))
+  overspend_cpm = _num(row.get("overspend"))
+  coef_saved_cpm = _num(row.get("coef_saved"))
+  coef_over_cpm = _num(row.get("coef_overspend"))
   coef_wins = int(row.get("coef_stage_wins") or 0)
   cards = {
     "treated_bids": treated,
@@ -188,24 +260,21 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
     "coef_overspend_cpm": coef_over_cpm,
     "coef_saved": coef_saved_cpm / 1000.0,
     "coef_overspend": coef_over_cpm / 1000.0,
-    "avg_pub_payout": float(row.get("avg_pub_payout") or 0),
-    "avg_after_coef": float(row.get("avg_after_coef") or 0),
-    "avg_sent": float(row.get("avg_sent") or 0),
+    "avg_pub_payout": _num(row.get("avg_pub_payout")),
+    "avg_after_coef": _num(row.get("avg_after_coef")),
+    "avg_sent": _num(row.get("avg_sent")),
     "currency": "RUB",
     "money_note": (
-      "₽ = Σ(ΔCPM)/1000 по победам, подтверждённым RImpression "
+      "₽ = Σ(ΔCPM)/1000 по победам ∩ RImpression_recent "
       "(не BidPriceWin/nurl)"
     ),
-    "win_rate_treated": (
-      float(row.get("treated_wins") or 0) / treated if treated else 0.0
-    ),
-    "win_rate_holdout": (
-      float(row.get("holdout_wins") or 0) / holdout if holdout else 0.0
-    ),
+    "win_rate_treated": (treated_wins / treated if treated else 0.0),
+    "win_rate_holdout": (holdout_wins / holdout if holdout else 0.0),
     "errors": int(row.get("errors") or 0),
     "won_pending": pending,
     "saved_note": (
-      "ещё нет сверки с показами" if pending == treated + holdout and pending > 0
+      "ещё нет сверки с показами"
+      if treated_wins + holdout_wins == 0 and (treated + holdout) > 0
       else None
     ),
     "coef_note": (
@@ -214,7 +283,7 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
     ),
   }
   return {
-    "period": period,
+    "period": period_label,
     "from": str(d0),
     "to": str(d1),
     "empty": False,
@@ -225,42 +294,53 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
 
 @app.get("/api/by_source")
 def by_source(
-  period: str = Query("yesterday", pattern="^(today|yesterday|7d)$"),
+  period: str = Query(
+    "yesterday",
+    pattern="^(today|yesterday|this_week|last_week|this_month|last_month|7d)$",
+  ),
+  date_from: Optional[date] = Query(None, description="Inclusive start (YYYY-MM-DD)"),
+  date_to: Optional[date] = Query(None, description="Inclusive end (YYYY-MM-DD)"),
   source_id: Optional[str] = None,
   mode: Optional[str] = None,
 ) -> dict[str, Any]:
   settings = get_settings()
   ch = get_ch(settings)
-  d0, d1 = _period_bounds(period)
-  filt = _filters_sql(source_id, mode)
+  d0, d1, period_label = _resolve_range(period, date_from, date_to)
+  filt = _filters_sql(source_id, mode, alias="e")
   table = settings.clickhouse_table
   rim = settings.clickhouse_rimpression_table
-  rim_win = _rim_win_sql(rim, d0, d1)
+  rim_join = _rim_join_sql(rim, d0, d1)
+  win = "w.request_id != ''"
   sql = f"""
 SELECT
-  source_id,
-  any(mode) AS mode,
-  any(percent) AS percent,
-  countIf(bucket = 'treated') AS treated_bids,
-  countIf(bucket = 'holdout') AS holdout_bids,
-  countIf(bucket = 'treated' AND sent_price != original_price) AS treated_changed,
-  sumIf(original_price - sent_price,
-        bucket = 'treated' AND {rim_win} AND sent_price < original_price) AS saved,
-  sumIf(sent_price - original_price,
-        bucket = 'treated' AND {rim_win} AND sent_price > original_price) AS overspend,
-  if(countIf(bucket = 'treated') = 0, 0,
-     countIf(bucket = 'treated' AND {rim_win}) / countIf(bucket = 'treated'))
+  e.source_id AS source_id,
+  any(e.mode) AS mode,
+  any(e.percent) AS percent,
+  countIf(e.bucket = 'treated') AS treated_bids,
+  countIf(e.bucket = 'holdout') AS holdout_bids,
+  countIf(e.bucket = 'treated' AND e.sent_price != e.original_price)
+    AS treated_changed,
+  sumIf(e.original_price - e.sent_price,
+        e.bucket = 'treated' AND {win} AND e.sent_price < e.original_price)
+    AS saved,
+  sumIf(e.sent_price - e.original_price,
+        e.bucket = 'treated' AND {win} AND e.sent_price > e.original_price)
+    AS overspend,
+  if(countIf(e.bucket = 'treated') = 0, 0,
+     countIf(e.bucket = 'treated' AND {win}) / countIf(e.bucket = 'treated'))
     AS win_rate_treated,
-  if(countIf(bucket = 'holdout') = 0, 0,
-     countIf(bucket = 'holdout' AND {rim_win}) / countIf(bucket = 'holdout'))
+  if(countIf(e.bucket = 'holdout') = 0, 0,
+     countIf(e.bucket = 'holdout' AND {win}) / countIf(e.bucket = 'holdout'))
     AS win_rate_holdout,
-  countIf(reason IN {ERROR_REASONS}) AS errors
-FROM {table}
-WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
+  countIf(e.reason IN {ERROR_REASONS}) AS errors
+FROM {table} AS e
+{rim_join}
+WHERE e.event_date >= toDate('{d0}') AND e.event_date <= toDate('{d1}')
   {filt}
-GROUP BY source_id
+GROUP BY e.source_id
 ORDER BY treated_bids DESC
 LIMIT 500
+SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
 """
   try:
     rows, ms = ch.query(sql)
@@ -268,31 +348,45 @@ LIMIT 500
     raise HTTPException(status_code=502, detail=str(exc)) from exc
   if not rows:
     return {
-      "period": period,
+      "period": period_label,
+      "from": str(d0),
+      "to": str(d1),
       "empty": True,
       "message": "нет данных",
       "rows": [],
       "elapsed_ms": ms,
     }
   for row in rows:
-    saved_cpm = float(row.get("saved") or 0)
-    overspend_cpm = float(row.get("overspend") or 0)
+    saved_cpm = _num(row.get("saved"))
+    overspend_cpm = _num(row.get("overspend"))
     row["saved_cpm"] = saved_cpm
     row["overspend_cpm"] = overspend_cpm
     row["saved"] = saved_cpm / 1000.0
     row["overspend"] = overspend_cpm / 1000.0
-  return {"period": period, "empty": False, "rows": rows, "elapsed_ms": ms}
+  return {
+    "period": period_label,
+    "from": str(d0),
+    "to": str(d1),
+    "empty": False,
+    "rows": rows,
+    "elapsed_ms": ms,
+  }
 
 
 @app.get("/api/errors")
 def errors(
-  period: str = Query("yesterday", pattern="^(today|yesterday|7d)$"),
+  period: str = Query(
+    "yesterday",
+    pattern="^(today|yesterday|this_week|last_week|this_month|last_month|7d)$",
+  ),
+  date_from: Optional[date] = Query(None, description="Inclusive start (YYYY-MM-DD)"),
+  date_to: Optional[date] = Query(None, description="Inclusive end (YYYY-MM-DD)"),
   source_id: Optional[str] = None,
   mode: Optional[str] = None,
 ) -> dict[str, Any]:
   settings = get_settings()
   ch = get_ch(settings)
-  d0, d1 = _period_bounds(period)
+  d0, d1, period_label = _resolve_range(period, date_from, date_to)
   filt = _filters_sql(source_id, mode)
   table = settings.clickhouse_table
   sql = f"""
@@ -308,16 +402,33 @@ ORDER BY cnt DESC
     rows, ms = ch.query(sql)
   except Exception as exc:
     raise HTTPException(status_code=502, detail=str(exc)) from exc
-  return {"period": period, "rows": rows, "elapsed_ms": ms}
+  return {
+    "period": period_label,
+    "from": str(d0),
+    "to": str(d1),
+    "rows": rows,
+    "elapsed_ms": ms,
+  }
 
 
 @app.get("/api/by_source.csv")
 def by_source_csv(
-  period: str = Query("yesterday", pattern="^(today|yesterday|7d)$"),
+  period: str = Query(
+    "yesterday",
+    pattern="^(today|yesterday|this_week|last_week|this_month|last_month|7d)$",
+  ),
+  date_from: Optional[date] = Query(None, description="Inclusive start (YYYY-MM-DD)"),
+  date_to: Optional[date] = Query(None, description="Inclusive end (YYYY-MM-DD)"),
   source_id: Optional[str] = None,
   mode: Optional[str] = None,
 ):
-  data = by_source(period=period, source_id=source_id, mode=mode)
+  data = by_source(
+    period=period,
+    date_from=date_from,
+    date_to=date_to,
+    source_id=source_id,
+    mode=mode,
+  )
   buf = io.StringIO()
   fields = [
     "source_id",

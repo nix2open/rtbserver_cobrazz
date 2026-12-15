@@ -2620,6 +2620,12 @@ namespace AdServer::CampaignSvcs
       target->set_campaign_id(result.campaign_id);
       target->set_advertiser_id(result.advertiser_id);
       target->set_hide_referer(result.hide_referer);
+      for (const auto& tracking : result.adv_click_trackings)
+      {
+        auto* item = target->add_adv_click_trackings();
+        item->set_name(tracking.first);
+        item->set_value(tracking.second);
+      }
       result_status = ::grpc::Status::OK;
     }
     catch(const CampaignManagerCore::NotReady& ex)

@@ -63,6 +63,7 @@ namespace
   {
     const String::SubString PRECLICK("PUBPRECLICK");
     const String::SubString CLICK_URL("CRCLICK");
+    const String::SubString DEDUP("DEDUP");
   }
 
   namespace Aspect
@@ -748,6 +749,23 @@ namespace AdServer
           {
             args_cont[Tokens::CLICK_URL] = request_info.click_prefix +
               click_result_info.url();
+          }
+
+          std::vector<std::string> adv_click_names;
+          if (request_info.dedup)
+          {
+            args_cont[Tokens::DEDUP] = "1";
+            adv_click_names.reserve(click_result_info.adv_click_trackings_size());
+            for (int i = 0; i < click_result_info.adv_click_trackings_size(); ++i)
+            {
+              const auto& tracking = click_result_info.adv_click_trackings(i);
+              if (!tracking.name().empty() && !tracking.value().empty())
+              {
+                adv_click_names.push_back(tracking.name());
+                args_cont[String::SubString(adv_click_names.back())] =
+                  tracking.value();
+              }
+            }
           }
 
           String::TextTemplate::ArgsContainer<ArgMap> args(&args_cont);

@@ -2945,6 +2945,24 @@ namespace AdServer::CampaignSvcs
         {
           click_result_info.advertiser_id = creative->campaign->advertiser->account_id;
         }
+
+        static const char* const ADV_CLICK_TOKENS[] = {
+          "ADVCLICKTRACKING",
+          "ADVCLICKTRACKING2",
+          "ADVCLICKTRACKING3",
+          "ADVCLICKTRACKING4"
+        };
+
+        for (const char* token_name : ADV_CLICK_TOKENS)
+        {
+          const auto token_it = creative->tokens.find(token_name);
+          if (token_it != creative->tokens.end() &&
+            !token_it->second.value.empty())
+          {
+            click_result_info.adv_click_trackings.emplace_back(
+              token_name, token_it->second.value);
+          }
+        }
       }
       else
       {

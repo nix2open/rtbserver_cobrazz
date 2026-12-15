@@ -588,6 +588,8 @@ message ClickResultInfo {
   uint64 campaign_id = 2;
   uint64 advertiser_id = 3;
   bool hide_referer = 4;
+  // ADVCLICKTRACKING* URLs for browser-side fan-out when /click?dedup=1
+  repeated TokenInfo adv_click_trackings = 5;
 }
 
 message ActionInfo {

@@ -256,6 +256,7 @@ namespace AdServer::CampaignSvcs
       unsigned long campaign_id = 0;
       unsigned long advertiser_id = 0;
       bool hide_referer = false;
+      std::vector<std::pair<std::string, std::string>> adv_click_trackings;
     };
 
     struct TrackCreativeInfo

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="3.0" xsi:noNamespaceSchemaLocation="vast.xsd">
+    <Ad id="##CCID=##">
+        <InLine>
+            <AdSystem>PO</AdSystem>
+            <AdTitle><![CDATA[##ADTITLE=##]]></AdTitle>
+            <Error><![CDATA[##TRACKPIXEL##&t=c&nm=verror]]></Error>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_0"><![CDATA[##TRACKPIXEL##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_1"><![CDATA[##CRADVTRACKPIXEL=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_2"><![CDATA[##CRADVTRACKPIXEL2=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_3"><![CDATA[##CRADVTRACKPIXEL3=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_4"><![CDATA[##CRADVTRACKPIXEL4=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_5"><![CDATA[##CRADVTRACKPIXEL5=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_6"><![CDATA[##CRADVTRACKPIXEL6=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_7">
+                <![CDATA[https://dmg.digitaltarget.ru/1/7500/i/i?a=1033&e=##UNSIGNEDUID=##&i=##RANDOM=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_8"><![CDATA[##BINDURL=##]]></Impression>
+            <Impression id="CAMPAIGN_PIXEL_IMPRESSION_9"><![CDATA[##PUBL_TAG_TRACK_PIXEL=##]]></Impression>
+            <Creatives>
+                <Creative>
+                    <Linear skipoffset="00:00:0##SKIP_TIME_DURATION=5##.000">
+                        <Duration><![CDATA[00:00:##MP4_DURATION=##.000]]></Duration>
+                        <TrackingEvents>
+                            <Tracking event="creativeView"><![CDATA[##TRACKPIXEL##&t=c&nm=vview]]></Tracking>
+                            <Tracking event="start"><![CDATA[##TRACKPIXEL##&t=c&nm=vstart]]></Tracking>
+                            <Tracking event="start"><![CDATA[##CRADVTRACKPIXELSTART=##]]></Tracking>
+                            <Tracking event="start"><![CDATA[##CRADVTRACKPIXELSTART2=##]]></Tracking>
+                            <Tracking event="start"><![CDATA[##CRADVTRACKPIXELSTART3=##]]></Tracking>
+                            <Tracking event="firstQuartile"><![CDATA[##TRACKPIXEL##&t=c&nm=vq1]]></Tracking>
+                            <Tracking event="firstQuartile"><![CDATA[##CRADVTRACKPIXELFQ=##]]></Tracking>
+                            <Tracking event="firstQuartile"><![CDATA[##CRADVTRACKPIXELFQ2=##]]></Tracking>
+                            <Tracking event="firstQuartile"><![CDATA[##CRADVTRACKPIXELFQ3=##]]></Tracking>
+                            <Tracking event="midpoint"><![CDATA[##TRACKPIXEL##&t=c&nm=vmid]]></Tracking>
+                            <Tracking event="midpoint"><![CDATA[##CRADVTRACKPIXELMP=##]]></Tracking>
+                            <Tracking event="midpoint"><![CDATA[##CRADVTRACKPIXELMP2=##]]></Tracking>
+                            <Tracking event="midpoint"><![CDATA[##CRADVTRACKPIXELMP3=##]]></Tracking>
+                            <Tracking event="thirdQuartile"><![CDATA[##TRACKPIXEL##&t=c&nm=vq3]]></Tracking>
+                            <Tracking event="thirdQuartile"><![CDATA[##CRADVTRACKPIXELTQ=##]]></Tracking>
+                            <Tracking event="thirdQuartile"><![CDATA[##CRADVTRACKPIXELTQ2=##]]></Tracking>
+                            <Tracking event="thirdQuartile"><![CDATA[##CRADVTRACKPIXELTQ3=##]]></Tracking>
+                            <Tracking event="complete"><![CDATA[##TRACKPIXEL##&t=c&nm=vcomplete]]></Tracking>
+                            <Tracking event="complete"><![CDATA[##CRADVTRACKPIXELCOMPLETE=##]]></Tracking>
+                            <Tracking event="complete"><![CDATA[##CRADVTRACKPIXELCOMPLETE2=##]]></Tracking>
+                            <Tracking event="complete"><![CDATA[##CRADVTRACKPIXELCOMPLETE3=##]]></Tracking>
+                            <Tracking event="mute"><![CDATA[##TRACKPIXEL##&t=c&nm=vmute]]></Tracking>
+                            <Tracking event="unmute"><![CDATA[##TRACKPIXEL##&t=c&nm=vunmute]]></Tracking>
+                            <Tracking event="pause"><![CDATA[##TRACKPIXEL##&t=c&nm=vpause]]></Tracking>
+                            <Tracking event="rewind"><![CDATA[##TRACKPIXEL##&t=c&nm=vrewind]]></Tracking>
+                            <Tracking event="skip"><![CDATA[##TRACKPIXEL##&t=c&nm=vskip]]></Tracking>
+                            <Tracking event="resume"><![CDATA[##TRACKPIXEL##&t=c&nm=vresume]]></Tracking>
+                            <Tracking event="fullscreen"><![CDATA[##TRACKPIXEL##&t=c&nm=vfullscreen]]></Tracking>
+                            <Tracking event="progress" offset="00:00:05.000">
+                                <![CDATA[##TRACKPIXEL##&t=c&nm=vprogress]]></Tracking>
+                        </TrackingEvents>
+                        <VideoClicks>
+                            <ClickThrough><![CDATA[##CLICK##*amp*dedup*eql*1]]></ClickThrough>
+                        </VideoClicks>
+                        <MediaFiles>
+                            <MediaFile delivery="progressive" type="video/mp4" bitrate="554" width="640" height="360">
+                                <![CDATA[##MP4_ST169=##]]></MediaFile>
+                        </MediaFiles>
+                    </Linear>
+                </Creative>
+            </Creatives>
+            <Extensions>
+                <Extension type="startTime"><![CDATA[00:00:00.000]]></Extension>
+                <Extension type="skipTime"><![CDATA[00:00:0##SKIP_TIME_DURATION=5##.000]]></Extension>
+                <Extension type="skipAd"><![CDATA[##SKIPTRACKING=##]]></Extension>
+                <Extension type="linkTxt"><![CDATA[##mime-url:LINKTEXT=Подробнее##]]></Extension>
+                <Extension type="addClick"><![CDATA[##PRECLICK##]]></Extension>
+            </Extensions>
+        </InLine>
+    </Ad>
+</VAST>

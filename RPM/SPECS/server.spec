@@ -40,9 +40,11 @@
 %define __clickhouse_ver_req    25.3.14.14-1
 %define __telegraf_ver_req      1.38.1
 
+%define __adserver_release      ssv704
+
 Name:    foros-server%{?__type:-%__type}
 Version: %{version}
-Release: ssv703%{?dist}
+Release: %{__adserver_release}%{?dist}
 Summary: Advertizing Server
 License: Commercial
 Group:   System Environment/Daemons
@@ -261,7 +263,9 @@ popd
 pushd %{__product}
 product_root=`pwd`
 cd %{__osbe_build_dir}
-cmake -DUNIXCOMMONS=$(pwd)/../unixcommons -DCMAKE_BUILD_TYPE=RelWithDebInfo .
+cmake -DUNIXCOMMONS=$(pwd)/../unixcommons \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DADSERVER_BUILD_RELEASE=%{__adserver_release} .
 # Prebuild CORBA IDL stubs to avoid parallel include races
 %{__make} -j4 CampaignCommonsIDL BillStatInfoIDL StatInfoIDL CampaignServerIDL VERBOSE=1
 %{__make} %{_smp_mflags} VERBOSE=1

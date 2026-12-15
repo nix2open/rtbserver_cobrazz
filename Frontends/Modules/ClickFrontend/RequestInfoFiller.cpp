@@ -32,6 +32,7 @@ namespace AdServer::Request::Param
   const String::SubString BID_TIME("bt");
   const String::SubString PAGE_KEYWORDS("kw");
   const String::SubString FULL_TEXT_WORDS("ft");
+  const String::SubString DEDUP("dedup");
 
   // debug params
   const String::SubString DEBUG_CURRENT_TIME("debug-time");
@@ -318,6 +319,7 @@ namespace AdServer
     request_info.ctr = CampaignSvcs::RevenueDecimal::ZERO;
     request_info.creative_id_error_flag = false;
     request_info.f_flag_value = 0;
+    request_info.dedup = false;
 
     request_info.request_time = Generics::Time::get_time_of_day();
     request_info.bid_time = request_info.request_time;
@@ -522,6 +524,9 @@ namespace AdServer
 
     add_processor_(false, true, Request::Param::F_FLAG,
       new FrontendCommons::NumberParamProcessor<RequestInfo, unsigned long>(&RequestInfo::f_flag_value));
+
+    add_processor_(false, true, Request::Param::DEDUP,
+      new FrontendCommons::BoolParamProcessor<RequestInfo>(&RequestInfo::dedup));
 
     add_processor_(false, true, Request::Param::USER_ID_DISTRIBUTION_HASH,
       new NumberWithFlagParamProcessor<RequestInfo, unsigned long>(

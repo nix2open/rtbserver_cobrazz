@@ -27,6 +27,7 @@ namespace AdServer::ClickFE
         ccg_keyword_id(0),
         creative_id(0),
         f_flag_value(0),
+        dedup(false),
         user_status(AdServer::CampaignSvcs::US_UNDEFINED)
     {}
 
@@ -51,6 +52,7 @@ namespace AdServer::ClickFE
     AdServer::Commons::UserId match_user_id;
     unsigned long f_flag_value;
     bool use_click_template;
+    bool dedup;
     std::list<std::string> markers;
     std::map<std::string, std::string> tokens;
 

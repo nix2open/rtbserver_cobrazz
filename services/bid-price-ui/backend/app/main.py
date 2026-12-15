@@ -132,16 +132,6 @@ def _num(value: Any, default: float = 0.0) -> float:
   return out
 
 
-def _rim_join_sql(rim_table: str, d0: date, d1: date) -> str:
-  """One hash-join against RImpression_recent (not repeated IN in sumIf)."""
-  return (
-    f"LEFT ANY JOIN ("
-    f"SELECT request_id FROM {rim_table} "
-    f"WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')"
-    f") AS w USING (request_id)"
-  )
-
-
 @app.get("/api/health")
 def health() -> dict[str, Any]:
   settings = get_settings()
@@ -175,51 +165,48 @@ def summary(
   settings = get_settings()
   ch = get_ch(settings)
   d0, d1, period_label = _resolve_range(period, date_from, date_to)
-  filt = _filters_sql(source_id, mode, alias="e")
+  filt = _filters_sql(source_id, mode)
   table = settings.clickhouse_table
-  rim = settings.clickhouse_rimpression_table
-  rim_join = _rim_join_sql(rim, d0, d1)
-  # Win = row matched in RImpression_recent (single hash join, not won=1 column).
-  win = "w.request_id != ''"
+  # Win labels come from bid_price_won_join.sh (RImpression_recent → won=1).
+  # Live JOIN of RImpression is too heavy for month-scale UI ranges.
+  win = "won = 1"
   sql = f"""
 SELECT
-  countIf(e.bucket = 'treated') AS treated_bids,
-  countIf(e.bucket = 'holdout') AS holdout_bids,
-  countIf(e.bucket = 'treated' AND e.sent_price != e.original_price)
+  countIf(bucket = 'treated') AS treated_bids,
+  countIf(bucket = 'holdout') AS holdout_bids,
+  countIf(bucket = 'treated' AND sent_price != original_price)
     AS treated_changed,
-  sumIf(e.original_price - e.sent_price,
-        e.bucket = 'treated' AND {win} AND e.sent_price < e.original_price)
+  sumIf(original_price - sent_price,
+        bucket = 'treated' AND {win} AND sent_price < original_price)
     AS saved,
-  sumIf(e.sent_price - e.original_price,
-        e.bucket = 'treated' AND {win} AND e.sent_price > e.original_price)
+  sumIf(sent_price - original_price,
+        bucket = 'treated' AND {win} AND sent_price > original_price)
     AS overspend,
-  sumIf(e.pub_payout_price - e.original_price,
-        e.bucket = 'treated' AND {win}
-        AND e.pub_payout_price > 0 AND e.original_price < e.pub_payout_price)
+  sumIf(pub_payout_price - original_price,
+        bucket = 'treated' AND {win}
+        AND pub_payout_price > 0 AND original_price < pub_payout_price)
     AS coef_saved,
-  sumIf(e.original_price - e.pub_payout_price,
-        e.bucket = 'treated' AND {win}
-        AND e.pub_payout_price > 0 AND e.original_price > e.pub_payout_price)
+  sumIf(original_price - pub_payout_price,
+        bucket = 'treated' AND {win}
+        AND pub_payout_price > 0 AND original_price > pub_payout_price)
     AS coef_overspend,
-  countIf(e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+  countIf(bucket = 'treated' AND {win} AND pub_payout_price > 0)
     AS coef_stage_wins,
-  avgIf(e.pub_payout_price,
-        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+  avgIf(pub_payout_price,
+        bucket = 'treated' AND {win} AND pub_payout_price > 0)
     AS avg_pub_payout,
-  avgIf(e.original_price,
-        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0)
+  avgIf(original_price,
+        bucket = 'treated' AND {win} AND pub_payout_price > 0)
     AS avg_after_coef,
-  avgIf(e.sent_price,
-        e.bucket = 'treated' AND {win} AND e.pub_payout_price > 0) AS avg_sent,
-  countIf(e.bucket = 'treated' AND {win}) AS treated_wins,
-  countIf(e.bucket = 'holdout' AND {win}) AS holdout_wins,
-  countIf(e.won = -1) AS won_pending,
-  countIf(e.reason IN {ERROR_REASONS}) AS errors
-FROM {table} AS e
-{rim_join}
-WHERE e.event_date >= toDate('{d0}') AND e.event_date <= toDate('{d1}')
+  avgIf(sent_price,
+        bucket = 'treated' AND {win} AND pub_payout_price > 0) AS avg_sent,
+  countIf(bucket = 'treated' AND {win}) AS treated_wins,
+  countIf(bucket = 'holdout' AND {win}) AS holdout_wins,
+  countIf(won = -1) AS won_pending,
+  countIf(reason IN {ERROR_REASONS}) AS errors
+FROM {table}
+WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
   {filt}
-SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
 """
   try:
     rows, ms = ch.query(sql)
@@ -248,6 +235,14 @@ SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
   coef_saved_cpm = _num(row.get("coef_saved"))
   coef_over_cpm = _num(row.get("coef_overspend"))
   coef_wins = int(row.get("coef_stage_wins") or 0)
+  saved_note = None
+  if treated_wins + holdout_wins == 0 and (treated + holdout) > 0:
+    saved_note = "ещё нет сверки с показами"
+  elif pending > 0:
+    saved_note = (
+      f"сверка неполная: won=-1 у {pending} событий "
+      "(деньги/WR только по won=1)"
+    )
   cards = {
     "treated_bids": treated,
     "holdout_bids": holdout,
@@ -265,18 +260,14 @@ SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
     "avg_sent": _num(row.get("avg_sent")),
     "currency": "RUB",
     "money_note": (
-      "₽ = Σ(ΔCPM)/1000 по победам ∩ RImpression_recent "
-      "(не BidPriceWin/nurl)"
+      "₽ = Σ(ΔCPM)/1000 по treated∩won=1 "
+      "(won из RImpression_recent через bid_price_won_join)"
     ),
     "win_rate_treated": (treated_wins / treated if treated else 0.0),
     "win_rate_holdout": (holdout_wins / holdout if holdout else 0.0),
     "errors": int(row.get("errors") or 0),
     "won_pending": pending,
-    "saved_note": (
-      "ещё нет сверки с показами"
-      if treated_wins + holdout_wins == 0 and (treated + holdout) > 0
-      else None
-    ),
+    "saved_note": saved_note,
     "coef_note": (
       None if coef_wins > 0
       else "нет pub_payout_price (нужен релиз CM+FE с 3 этапами)"
@@ -306,41 +297,37 @@ def by_source(
   settings = get_settings()
   ch = get_ch(settings)
   d0, d1, period_label = _resolve_range(period, date_from, date_to)
-  filt = _filters_sql(source_id, mode, alias="e")
+  filt = _filters_sql(source_id, mode)
   table = settings.clickhouse_table
-  rim = settings.clickhouse_rimpression_table
-  rim_join = _rim_join_sql(rim, d0, d1)
-  win = "w.request_id != ''"
+  win = "won = 1"
   sql = f"""
 SELECT
-  e.source_id AS source_id,
-  any(e.mode) AS mode,
-  any(e.percent) AS percent,
-  countIf(e.bucket = 'treated') AS treated_bids,
-  countIf(e.bucket = 'holdout') AS holdout_bids,
-  countIf(e.bucket = 'treated' AND e.sent_price != e.original_price)
+  source_id AS source_id,
+  any(mode) AS mode,
+  any(percent) AS percent,
+  countIf(bucket = 'treated') AS treated_bids,
+  countIf(bucket = 'holdout') AS holdout_bids,
+  countIf(bucket = 'treated' AND sent_price != original_price)
     AS treated_changed,
-  sumIf(e.original_price - e.sent_price,
-        e.bucket = 'treated' AND {win} AND e.sent_price < e.original_price)
+  sumIf(original_price - sent_price,
+        bucket = 'treated' AND {win} AND sent_price < original_price)
     AS saved,
-  sumIf(e.sent_price - e.original_price,
-        e.bucket = 'treated' AND {win} AND e.sent_price > e.original_price)
+  sumIf(sent_price - original_price,
+        bucket = 'treated' AND {win} AND sent_price > original_price)
     AS overspend,
-  if(countIf(e.bucket = 'treated') = 0, 0,
-     countIf(e.bucket = 'treated' AND {win}) / countIf(e.bucket = 'treated'))
+  if(countIf(bucket = 'treated') = 0, 0,
+     countIf(bucket = 'treated' AND {win}) / countIf(bucket = 'treated'))
     AS win_rate_treated,
-  if(countIf(e.bucket = 'holdout') = 0, 0,
-     countIf(e.bucket = 'holdout' AND {win}) / countIf(e.bucket = 'holdout'))
+  if(countIf(bucket = 'holdout') = 0, 0,
+     countIf(bucket = 'holdout' AND {win}) / countIf(bucket = 'holdout'))
     AS win_rate_holdout,
-  countIf(e.reason IN {ERROR_REASONS}) AS errors
-FROM {table} AS e
-{rim_join}
-WHERE e.event_date >= toDate('{d0}') AND e.event_date <= toDate('{d1}')
+  countIf(reason IN {ERROR_REASONS}) AS errors
+FROM {table}
+WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
   {filt}
-GROUP BY e.source_id
+GROUP BY source_id
 ORDER BY treated_bids DESC
 LIMIT 500
-SETTINGS join_algorithm = 'hash', max_bytes_in_join = 20000000000
 """
   try:
     rows, ms = ch.query(sql)

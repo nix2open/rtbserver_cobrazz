@@ -38,21 +38,6 @@
     .sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
     .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .controls > label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-    .period-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-    .period-presets button {
-      background: transparent;
-      border-color: var(--line);
-      color: var(--text);
-      font-weight: 500;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-    .period-presets button.active {
-      background: color-mix(in srgb, var(--accent) 22%, var(--panel));
-      border-color: var(--accent);
-      color: var(--text);
-      outline: none;
-    }
     .date-range {
       display: flex;
       align-items: center;
@@ -60,6 +45,7 @@
       flex-wrap: wrap;
     }
     .date-range input[type="date"] { min-width: 140px; color-scheme: dark; }
+    #periodPreset { min-width: 168px; }
     select, input, button {
       background: var(--panel);
       color: var(--text);
@@ -259,17 +245,17 @@
   <main>
     <section id="viewAnalytics">
       <div class="controls" style="margin-bottom:16px">
-        <div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Период</div>
-          <div class="period-presets" id="periodPresets" role="group" aria-label="Пресеты периода">
-            <button type="button" data-preset="today">Сегодня</button>
-            <button type="button" data-preset="yesterday" class="active">Вчера</button>
-            <button type="button" data-preset="this_week">Эта неделя</button>
-            <button type="button" data-preset="last_week">Прошлая неделя</button>
-            <button type="button" data-preset="this_month">Текущий месяц</button>
-            <button type="button" data-preset="last_month">Прошлый месяц</button>
-          </div>
-        </div>
+        <label>Период
+          <select id="periodPreset">
+            <option value="today">Сегодня</option>
+            <option value="yesterday" selected>Вчера</option>
+            <option value="this_week">Эта неделя</option>
+            <option value="last_week">Прошлая неделя</option>
+            <option value="this_month">Текущий месяц</option>
+            <option value="last_month">Прошлый месяц</option>
+            <option value="custom">Свой период</option>
+          </select>
+        </label>
         <div class="date-range">
           <label>С
             <input type="date" id="dateFrom"/>
@@ -302,9 +288,9 @@
       <div id="cards" class="cards"></div>
       <p class="currency-note">
         Три этапа: <code>pub_payout</code> → <code>after_coef</code> (= original) →
-        <code>sent</code> (после BidPrice). Деньги и win rate — по показам
-        ∩ <code>RImpression_recent</code> (не nurl/BidPriceWin). BidCost выключен.
-        <code>₽ = ΔCPM / 1000</code>.
+        <code>sent</code> (после BidPrice). Деньги и win rate — по
+        <code>won=1</code> (проставляется из <code>RImpression_recent</code>,
+        не nurl/BidPriceWin). BidCost выключен. <code>₽ = ΔCPM / 1000</code>.
       </p>
       <h2>По источникам</h2>
       <div id="sources"></div>
@@ -606,8 +592,6 @@
       },
     };
 
-    let activePreset = 'yesterday';
-
     function pad2(n) { return String(n).padStart(2, '0'); }
 
     function formatISO(d) {
@@ -642,11 +626,10 @@
       $('dateTo').value = formatISO(to);
     }
 
-    function setActivePreset(id) {
-      activePreset = id;
-      document.querySelectorAll('#periodPresets [data-preset]').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.preset === id);
-      });
+    function setPresetSelect(id) {
+      const el = $('periodPreset');
+      const known = PERIOD_PRESETS[id] || id === 'custom';
+      el.value = known ? (id || 'custom') : 'custom';
     }
 
     function applyPreset(id, reload) {
@@ -654,7 +637,7 @@
       if (!fn) return;
       const [from, to] = fn();
       setDateInputs(from, to);
-      setActivePreset(id);
+      setPresetSelect(id);
       if (reload) loadAnalytics();
     }
 
@@ -662,7 +645,7 @@
       const from = $('dateFrom').value;
       const to = $('dateTo').value;
       if (!from || !to) return;
-      let matched = null;
+      let matched = 'custom';
       for (const [id, fn] of Object.entries(PERIOD_PRESETS)) {
         const [pf, pt] = fn();
         if (formatISO(pf) === from && formatISO(pt) === to) {
@@ -670,7 +653,7 @@
           break;
         }
       }
-      setActivePreset(matched);
+      setPresetSelect(matched);
     }
 
     function params() {
@@ -680,10 +663,9 @@
       if (from && to) {
         p.set('date_from', from);
         p.set('date_to', to);
-      } else if (activePreset) {
-        p.set('period', activePreset);
       } else {
-        p.set('period', 'yesterday');
+        const preset = $('periodPreset').value;
+        p.set('period', PERIOD_PRESETS[preset] ? preset : 'yesterday');
       }
       if ($('source').value.trim()) p.set('source_id', $('source').value.trim());
       if ($('mode').value) p.set('mode', $('mode').value);
@@ -1254,9 +1236,11 @@
     $('tabControl').onclick = () => showTab('control');
     $('reload').onclick = loadAnalytics;
     $('csv').onclick = () => { window.location = '/api/by_source.csv?' + params(); };
-    document.querySelectorAll('#periodPresets [data-preset]').forEach((btn) => {
-      btn.onclick = () => applyPreset(btn.dataset.preset, true);
-    });
+    $('periodPreset').onchange = () => {
+      const id = $('periodPreset').value;
+      if (id === 'custom') return;
+      applyPreset(id, true);
+    };
     $('dateFrom').onchange = () => { onDatesChanged(); loadAnalytics(); };
     $('dateTo').onchange = () => { onDatesChanged(); loadAnalytics(); };
     $('btnDisable').onclick = () => {

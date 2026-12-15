@@ -680,8 +680,8 @@
       </div>`;
     }
 
-    function money(n, pending) {
-      if (pending) return '—';
+    function money(n, hide) {
+      if (hide) return '—';
       return fmt(n, 2);
     }
 
@@ -841,10 +841,10 @@
             card('Ср. до coef', cpm(c.avg_pub_payout), 'avg_pub_payout', 'CPM'),
             card('Ср. после coef', cpm(c.avg_after_coef), 'avg_after_coef', 'CPM'),
             card('Ср. после BidPrice', cpm(c.avg_sent), 'avg_sent', 'CPM'),
-            card('Экономия coef', money(c.coef_saved, c.coef_note), 'coef_saved', MONEY_UNIT),
-            card('Доплата coef', money(c.coef_overspend, c.coef_note), 'coef_overspend', MONEY_UNIT),
-            card('Экономия BidPrice', money(c.saved, c.saved_note), 'saved', MONEY_UNIT),
-            card('Доплата BidPrice', money(c.overspend, c.saved_note), 'overspend', MONEY_UNIT),
+            card('Экономия coef', money(c.coef_saved, !!c.coef_note), 'coef_saved', MONEY_UNIT),
+            card('Доплата coef', money(c.coef_overspend, !!c.coef_note), 'coef_overspend', MONEY_UNIT),
+            card('Экономия BidPrice', money(c.saved, !!c.hide_saved), 'saved', MONEY_UNIT),
+            card('Доплата BidPrice', money(c.overspend, !!c.hide_saved), 'overspend', MONEY_UNIT),
             card('Win rate теста', pct(c.win_rate_treated), 'wr_treated'),
             card('Win rate контроля', pct(c.win_rate_holdout), 'wr_holdout'),
             card('Ошибки', fmt(c.errors), 'errors'),

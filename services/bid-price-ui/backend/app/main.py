@@ -235,13 +235,18 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
   coef_saved_cpm = _num(row.get("coef_saved"))
   coef_over_cpm = _num(row.get("coef_overspend"))
   coef_wins = int(row.get("coef_stage_wins") or 0)
+  # Hide ₽ only when there are zero reconciled wins yet.
+  # Partial won=-1 is a warning — numbers for won=1 must still show.
+  hide_saved = (
+    treated_wins + holdout_wins == 0 and (treated + holdout) > 0
+  )
   saved_note = None
-  if treated_wins + holdout_wins == 0 and (treated + holdout) > 0:
+  if hide_saved:
     saved_note = "ещё нет сверки с показами"
   elif pending > 0:
     saved_note = (
       f"сверка неполная: won=-1 у {pending} событий "
-      "(деньги/WR только по won=1)"
+      "(показаны деньги/WR только по won=1; сегодня обычно догоняет)"
     )
   cards = {
     "treated_bids": treated,
@@ -267,6 +272,7 @@ WHERE event_date >= toDate('{d0}') AND event_date <= toDate('{d1}')
     "win_rate_holdout": (holdout_wins / holdout if holdout else 0.0),
     "errors": int(row.get("errors") or 0),
     "won_pending": pending,
+    "hide_saved": hide_saved,
     "saved_note": saved_note,
     "coef_note": (
       None if coef_wins > 0

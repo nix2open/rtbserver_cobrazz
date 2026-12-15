@@ -36,7 +36,7 @@ PAGESENSE_SPEC_FILE=`rpm -E %_specdir`/pagesense.spec
 cat << 'EOF' > $PAGESENSE_SPEC_FILE
 Name:    foros-pagesense-programmatic
 Version: %{version}
-Release: ssv4%{?dist}
+Release: ssv6%{?dist}
 Group:   Applications/Publishing
 License: Commercial
 Summary: x

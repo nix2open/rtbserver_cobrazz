@@ -204,6 +204,37 @@
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
     .tabs button.active { outline: 2px solid color-mix(in srgb, var(--accent) 60%, white 20%); }
     .currency-note { color: var(--muted); font-size: 12px; margin: -8px 0 16px; }
+    .loading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+      background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+      color: var(--text);
+      font-size: 14px;
+    }
+    .loading[hidden] { display: none; }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #error:not([hidden]) {
+      display: block;
+      margin: 0 0 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--line));
+      background: var(--danger-bg);
+    }
   </style>
 </head>
 <body>
@@ -259,11 +290,15 @@
             <option value="off">off</option>
           </select>
         </label>
-        <button id="reload">Обновить</button>
+        <button id="reload" type="button">Обновить</button>
         <button id="csv" type="button" class="secondary">Скачать CSV</button>
       </div>
+      <div id="loading" class="loading" hidden aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="loadingText">Загрузка отчёта…</span>
+      </div>
       <div id="note" class="note" hidden></div>
-      <div id="error" class="err" hidden></div>
+      <div id="error" class="err" hidden role="alert"></div>
       <div id="cards" class="cards"></div>
       <p class="currency-note">
         Три этапа: <code>pub_payout</code> → <code>after_coef</code> (= original) →
@@ -733,9 +768,64 @@
       }
     }
 
+    let analyticsAbort = null;
+    let analyticsSeq = 0;
+
+    function formatDetail(detail) {
+      if (detail == null) return '';
+      if (typeof detail === 'string') return detail;
+      try { return JSON.stringify(detail); } catch (_) { return String(detail); }
+    }
+
+    async function fetchJson(url, signal) {
+      let response;
+      try {
+        response = await fetch(url, { signal });
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        throw new Error(`Сеть: ${e && e.message ? e.message : e}`);
+      }
+      const text = await response.text();
+      let body = null;
+      if (text) {
+        try {
+          body = JSON.parse(text);
+        } catch (_) {
+          throw new Error(
+            `HTTP ${response.status}: ответ не JSON (${text.slice(0, 240)})`);
+        }
+      }
+      if (!response.ok) {
+        const msg = formatDetail(body && body.detail) || text.slice(0, 300) || response.statusText;
+        throw new Error(`HTTP ${response.status}: ${msg}`);
+      }
+      return body || {};
+    }
+
+    function setAnalyticsLoading(on, text) {
+      const el = $('loading');
+      const btn = $('reload');
+      el.hidden = !on;
+      if (text) $('loadingText').textContent = text;
+      btn.disabled = !!on;
+      btn.textContent = on ? 'Загрузка…' : 'Обновить';
+    }
+
     async function loadAnalytics() {
+      if (analyticsAbort) analyticsAbort.abort();
+      const ac = new AbortController();
+      analyticsAbort = ac;
+      const seq = ++analyticsSeq;
+      const started = Date.now();
       $('error').hidden = true;
+      $('error').textContent = '';
       $('note').hidden = true;
+      setAnalyticsLoading(true, 'Загрузка отчёта…');
+      const tick = setInterval(() => {
+        if (seq !== analyticsSeq) return;
+        const sec = Math.round((Date.now() - started) / 1000);
+        $('loadingText').textContent = `Загрузка отчёта… ${sec}с`;
+      }, 400);
       try {
         const from = $('dateFrom').value;
         const to = $('dateTo').value;
@@ -744,11 +834,11 @@
         }
         const q = params();
         const [sum, by, err] = await Promise.all([
-          fetch('/api/summary?' + q).then(r => r.json()),
-          fetch('/api/by_source?' + q).then(r => r.json()),
-          fetch('/api/errors?' + q).then(r => r.json()),
+          fetchJson('/api/summary?' + q, ac.signal),
+          fetchJson('/api/by_source?' + q, ac.signal),
+          fetchJson('/api/errors?' + q, ac.signal),
         ]);
-        if (sum.detail) throw new Error(typeof sum.detail === 'string' ? sum.detail : JSON.stringify(sum.detail));
+        if (seq !== analyticsSeq) return;
         if (sum.empty) {
           $('cards').innerHTML = `<div class="empty">${sum.message || 'нет данных'}</div>`;
         } else {
@@ -778,7 +868,7 @@
             card('Ошибки', fmt(c.errors), 'errors'),
           ].join('');
         }
-        if (by.empty || !(by.rows||[]).length) {
+        if (by.empty || !(by.rows || []).length) {
           $('sources').innerHTML = `<div class="empty">${by.message || 'нет данных'}</div>`;
         } else {
           $('sources').innerHTML = `<table><thead><tr>
@@ -803,7 +893,7 @@
             <td>${fmt(r.errors)}</td>
           </tr>`).join('')}</tbody></table>`;
         }
-        if (!(err.rows||[]).length) {
+        if (!(err.rows || []).length) {
           $('errors').innerHTML = `<div class="empty">ошибок нет</div>`;
         } else {
           $('errors').innerHTML = `<table><thead><tr>
@@ -811,9 +901,16 @@
           </tr></thead>
             <tbody>${err.rows.map(r => `<tr><td>${r.reason}</td><td>${fmt(r.cnt)}</td></tr>`).join('')}</tbody></table>`;
         }
+        const sec = ((Date.now() - started) / 1000).toFixed(1);
+        $('loadingText').textContent = `Готово за ${sec}с`;
       } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        if (seq !== analyticsSeq) return;
         $('error').hidden = false;
-        $('error').textContent = String(e.message || e);
+        $('error').textContent = String((e && e.message) || e);
+      } finally {
+        clearInterval(tick);
+        if (seq === analyticsSeq) setAnalyticsLoading(false);
       }
     }
 

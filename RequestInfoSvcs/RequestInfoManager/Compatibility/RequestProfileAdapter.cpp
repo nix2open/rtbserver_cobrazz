@@ -1449,8 +1449,6 @@ namespace AdServer::RequestInfoSvcs
       }
     }
 
-  }
-}
 
     namespace RequestInfoSvcs_v365::RequestInfoSvcsTarget
     {
@@ -1708,7 +1706,6 @@ namespace AdServer::RequestInfoSvcs
         }
       }
     }
-
   }
 }
 

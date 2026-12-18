@@ -577,6 +577,7 @@ message ImpressionInfo {
   int64 viewability = 11;
   bytes action_name = 12;
   bytes page_keywords = 13;
+  DecimalInfo unshaded_pub_imp_revenue = 14;
 }
 
 message ImpressionResultInfo {

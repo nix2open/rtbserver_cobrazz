@@ -4,6 +4,7 @@
 
 #include <RequestInfoSvcs/RequestInfoCommons/RequestOperationProfile.hpp>
 #include <RequestInfoSvcs/RequestInfoManager/Compatibility/RequestOperationImpressionProfile_v0.hpp>
+#include <RequestInfoSvcs/RequestInfoManager/Compatibility/RequestOperationImpressionProfile_v331.hpp>
 
 #include "RequestOperationImpressionProfileAdapter.hpp"
 
@@ -66,6 +67,28 @@ namespace AdServer::RequestInfoSvcs
         {
           RequestInfoSvcs_v1::convert_to_v331(membuf);
           current_version = 331;
+        }
+
+        if (current_version == 331)
+        {
+          AdServer::RequestInfoSvcs::RequestOperationImpressionWriter profile_writer;
+          AdServer::RequestInfoSvcs_v331::RequestOperationImpressionReader
+            old_profile_reader(membuf.data(), membuf.size());
+
+          profile_writer.version() = 332;
+          profile_writer.user_id() = old_profile_reader.user_id();
+          profile_writer.time() = old_profile_reader.time();
+          profile_writer.request_id() = old_profile_reader.request_id();
+          profile_writer.verify_impression() = old_profile_reader.verify_impression();
+          profile_writer.pub_revenue() = old_profile_reader.pub_revenue();
+          // v331 stored a "0" sentinel; SSP clearing was not persisted.
+          profile_writer.pub_sys_revenue() = "";
+          profile_writer.pub_revenue_type() = old_profile_reader.pub_revenue_type();
+
+          Generics::MemBuf mb(profile_writer.size());
+          profile_writer.save(mb.data(), mb.size());
+          membuf.assign(mb.data(), mb.size());
+          current_version = 332;
         }
 
         if (current_version != AdServer::RequestInfoSvcs::

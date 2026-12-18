@@ -5,7 +5,7 @@
 
 namespace AdServer::RequestInfoSvcs
 {
-  const unsigned long CURRENT_REQUESTOPERATIONIMPRESSION_PROFILE_VERSION = 331;
+  const unsigned long CURRENT_REQUESTOPERATIONIMPRESSION_PROFILE_VERSION = 332;
 
   struct RequestOperationImpressionProfileAdapter
   {

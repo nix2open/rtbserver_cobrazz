@@ -400,6 +400,8 @@ namespace AdServer::RequestInfoSvcs
     RevenueDecimal adv_commission;
     RevenueDecimal pub_cost_coef;
     unsigned long at_flags;
+    // SSP clearing CPM/1000 when pub_revenue was overridden with the unshaded price.
+    AdServer::Commons::Optional<RevenueDecimal> ssp_clearing;
     std::string additional_info;
     std::string page_keywords;
     std::shared_ptr<const std::vector<std::string>> expected_post_actions =
@@ -470,6 +472,8 @@ namespace AdServer::RequestInfoSvcs
     Generics::Time time;
     bool verify_impression;
     AdServer::Commons::Optional<PubRevenue> pub_revenue;
+    // SSP clearing when pub_revenue holds the unshaded BidPrice basis.
+    AdServer::Commons::Optional<RevenueDecimal> ssp_clearing;
     AdServer::Commons::UserId user_id;
     int viewability; // contains viewabliity from log
 

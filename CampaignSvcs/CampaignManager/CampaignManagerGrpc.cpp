@@ -2671,6 +2671,11 @@ namespace AdServer::CampaignSvcs
       unpack_track_creatives(source.creatives(), info.creatives);
       info.pub_imp_revenue_type = source.pub_imp_revenue_type();
       info.pub_imp_revenue = unpack_revenue_decimal(source.pub_imp_revenue());
+      if (source.has_unshaded_pub_imp_revenue())
+      {
+        info.unshaded_pub_imp_revenue =
+          unpack_revenue_decimal(source.unshaded_pub_imp_revenue());
+      }
       info.request_type = source.request_type();
       info.verify_type = source.verify_type();
       info.user_id = unpack_user_id(source.user_id());

@@ -40,7 +40,7 @@
 %define __clickhouse_ver_req    25.3.14.14-1
 %define __telegraf_ver_req      1.38.1
 
-%define __adserver_release      ssv704
+%define __adserver_release      ssv705
 
 Name:    foros-server%{?__type:-%__type}
 Version: %{version}

@@ -189,11 +189,14 @@ namespace AdServer::CampaignSvcs
         const AdServer::Commons::UserId& user_id_val,
         const char* referrer_val,
         int viewability_val,
-        const String::SubString& action_name_val);
+        const String::SubString& action_name_val,
+        const Commons::Optional<RevenueDecimal>& pub_sys_revenue_val =
+          Commons::Optional<RevenueDecimal>());
 
       RequestVerificationType verify_type;
       RevenueType pub_imp_revenue_type;
       Commons::Optional<RevenueDecimal> pub_imp_revenue;
+      Commons::Optional<RevenueDecimal> pub_sys_revenue;
       AdServer::Commons::UserId user_id;
       std::string referrer;
       int viewability;

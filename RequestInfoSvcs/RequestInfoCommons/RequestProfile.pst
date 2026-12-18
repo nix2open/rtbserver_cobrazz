@@ -204,6 +204,8 @@ namespace RequestInfoSvcs
     string pub_cost_coef;
     uint at_flags;
     string additional_info;
+    string notice_ssp_clearing;
+    string impression_ssp_clearing;
   };
 
   reader RequestInfoProfileReader<RequestInfoProfileDescriptor>
@@ -346,6 +348,8 @@ namespace RequestInfoSvcs
     pub_cost_coef;
     at_flags;
     additional_info;
+    notice_ssp_clearing;
+    impression_ssp_clearing;
   };
 
   writer RequestInfoProfileWriter<RequestInfoProfileDescriptor>
@@ -488,6 +492,8 @@ namespace RequestInfoSvcs
     pub_cost_coef;
     at_flags;
     additional_info;
+    notice_ssp_clearing;
+    impression_ssp_clearing;
   };
 }
 }

@@ -1,5 +1,7 @@
+#include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -32,6 +34,39 @@ namespace AdServer::Bidding
     to_string_view(const String::SubString& value) noexcept
     {
       return std::string_view(value.data(), value.size());
+    }
+
+    void
+    append_unshaded_op_(std::string& text, const std::string& op_cpm)
+    {
+      if (text.empty() || op_cpm.empty())
+      {
+        return;
+      }
+
+      const std::string needle = "p=${AUCTION_PRICE}";
+      const std::string insert = "&op=" + op_cpm;
+      std::string::size_type pos = 0;
+      while ((pos = text.find(needle, pos)) != std::string::npos)
+      {
+        const bool token_start = pos == 0 ||
+          !(std::isalnum(static_cast<unsigned char>(text[pos - 1])) ||
+            text[pos - 1] == '_');
+        if (!token_start)
+        {
+          ++pos;
+          continue;
+        }
+
+        pos += needle.size();
+        if (text.compare(pos, insert.size(), insert) == 0)
+        {
+          continue;
+        }
+
+        text.insert(pos, insert);
+        pos += insert.size();
+      }
     }
 
     class GZipUnpacker
@@ -759,6 +794,7 @@ namespace AdServer::Bidding
             CampaignSvcs::RevenueDecimal openrtb_price = CampaignSvcs::RevenueDecimal::div(
               sum_pub_ecpm,
               CampaignSvcs::RevenueDecimal(false, 100, 0));
+            const CampaignSvcs::RevenueDecimal unshaded_openrtb_price = openrtb_price;
             const CampaignSvcs::RevenueDecimal pub_payout_openrtb =
               CampaignSvcs::RevenueDecimal::div(
                 sum_pub_payout,
@@ -888,19 +924,33 @@ namespace AdServer::Bidding
               // Any bid-price failure must keep the original OpenRTB price.
             }
 
+            std::string creative_url = ad_slot_result.creative_url;
+            std::string creative_body = ad_slot_result.creative_body;
+            std::string notice_url = !request_info.notice_url.empty() ?
+              std::string(request_info.notice_url) :
+              ad_slot_result.notice_url;
+            std::string unshaded_op_cpm;
+            if (openrtb_price != unshaded_openrtb_price)
+            {
+              unshaded_op_cpm = unshaded_openrtb_price.str();
+              append_unshaded_op_(creative_url, unshaded_op_cpm);
+              append_unshaded_op_(creative_body, unshaded_op_cpm);
+              append_unshaded_op_(notice_url, unshaded_op_cpm);
+            }
+
             std::string escaped_creative_url;
             std::string escaped_creative_body;
 
-            if (!ad_slot_result.creative_url.empty())
+            if (!creative_url.empty())
             {
               escaped_creative_url = String::StringManip::json_escape(
-                String::SubString(ad_slot_result.creative_url));
+                String::SubString(creative_url));
             }
 
-            if (!slot_it->native && !ad_slot_result.creative_body.empty())
+            if (!slot_it->native && !creative_body.empty())
             {
               escaped_creative_body = String::StringManip::json_escape(
-                String::SubString(ad_slot_result.creative_body));
+                String::SubString(creative_body));
             }
 
             AdServer::Commons::JsonObject bid_object(bid_array.add_object());
@@ -998,7 +1048,8 @@ namespace AdServer::Bidding
                       true,
                       request_info.native_ads_instantiate_type == SourceTraits::NAIT_ADM_NATIVE ||
                         request_info.native_ads_instantiate_type == SourceTraits::NAIT_ADM_NATIVE_1_2,
-                      request_info.native_ads_instantiate_type
+                      request_info.native_ads_instantiate_type,
+                      unshaded_op_cpm
                       );
                   }
 
@@ -1031,7 +1082,8 @@ namespace AdServer::Bidding
                     ad_slot_result,
                     true,
                     true, // add native root
-                    request_info.native_ads_instantiate_type
+                    request_info.native_ads_instantiate_type,
+                    unshaded_op_cpm
                     );
                 }
               }
@@ -1064,18 +1116,11 @@ namespace AdServer::Bidding
 
               if (notice_enabled)
               {
-                if (!request_info.notice_url.empty())
+                if (!notice_url.empty())
                 {
                   add_response_notice_(
                     bid_object,
-                    request_info.notice_url,
-                    notice_instantiate_type);
-                }
-                else if (!ad_slot_result.notice_url.empty())
-                {
-                  add_response_notice_(
-                    bid_object,
-                    ad_slot_result.notice_url,
+                    notice_url,
                     notice_instantiate_type);
                 }
               }
@@ -1120,7 +1165,8 @@ namespace AdServer::Bidding
                     ad_slot_result,
                     true,
                     true, // add native root
-                    request_info.native_ads_instantiate_type
+                    request_info.native_ads_instantiate_type,
+                    unshaded_op_cpm
                     );
                 }
 
@@ -1485,7 +1531,8 @@ namespace AdServer::Bidding
     const AdServer::Bidding::CampaignManager::AdSlotResult& ad_slot_result,
     bool need_escape,
     bool add_root_native,
-    SourceTraits::NativeAdsInstantiateType instantiate_type)
+    SourceTraits::NativeAdsInstantiateType instantiate_type,
+    const std::string& unshaded_op_cpm)
   {
     static const char* FUN = "OpenRtbBidRequestState::fill_native_response_()";
 
@@ -1551,12 +1598,12 @@ namespace AdServer::Bidding
 
             for (std::size_t i = 0; i < ad_slot_result.track_pixel_urls.size(); ++i)
             {
+              std::string pixel_url = ad_slot_result.track_pixel_urls[i];
+              append_unshaded_op_(pixel_url, unshaded_op_cpm);
               AdServer::Commons::JsonObject event_obj(event_trackers_obj.add_object());
               event_obj.add_number(Response::OpenRtb::EVENT_EVENT, 1);
               event_obj.add_number(Response::OpenRtb::EVENT_METHOD, 1);
-              event_obj.add_string(
-                Response::OpenRtb::EVENT_URL,
-                ad_slot_result.track_pixel_urls[i]);
+              event_obj.add_string(Response::OpenRtb::EVENT_URL, pixel_url);
             }
           }
           else
@@ -1566,9 +1613,9 @@ namespace AdServer::Bidding
 
             for (std::size_t i = 0; i < ad_slot_result.track_pixel_urls.size(); ++i)
             {
-              imp_trackers_obj.add_opt_escaped_string(
-                ad_slot_result.track_pixel_urls[i],
-                need_escape);
+              std::string pixel_url = ad_slot_result.track_pixel_urls[i];
+              append_unshaded_op_(pixel_url, unshaded_op_cpm);
+              imp_trackers_obj.add_opt_escaped_string(pixel_url, need_escape);
             }
           }
         }
@@ -1667,9 +1714,11 @@ namespace AdServer::Bidding
           AdServer::Commons::JsonObject video_asset(
             asset.add_object(Response::OpenRtb::NATIVE_ASSET_VIDEO));
 
+          std::string video_tag = ad_slot_result.creative_body;
+          append_unshaded_op_(video_tag, unshaded_op_cpm);
           video_asset.add_opt_escaped_string(
             Response::OpenRtb::NATIVE_ASSET_VIDEO_TAG,
-            ad_slot_result.creative_body,
+            video_tag,
             need_escape);
         }
       }

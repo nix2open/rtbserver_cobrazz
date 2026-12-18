@@ -5,7 +5,7 @@
 
 namespace AdServer::RequestInfoSvcs
 {
-  const unsigned long CURRENT_REQUEST_PROFILE_VERSION = 365;
+  const unsigned long CURRENT_REQUEST_PROFILE_VERSION = 366;
 
   struct RequestProfileAdapter
   {

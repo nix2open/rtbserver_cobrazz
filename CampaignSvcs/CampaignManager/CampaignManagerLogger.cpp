@@ -395,11 +395,13 @@ namespace AdServer::CampaignSvcs
     const AdServer::Commons::UserId& user_id_val,
     const char* referrer_val,
     int viewability_val,
-    const String::SubString& action_name_val)
+    const String::SubString& action_name_val,
+    const Commons::Optional<RevenueDecimal>& pub_sys_revenue_val)
     : ActionInfo(time_val, request_id_val, user_id_hash_mod_val),
       verify_type(verify_type_val),
       pub_imp_revenue_type(pub_imp_revenue_type_val),
       pub_imp_revenue(pub_imp_revenue_val),
+      pub_sys_revenue(pub_sys_revenue_val),
       user_id(user_id_val),
       referrer(referrer_val),
       viewability(viewability_val),
@@ -2308,7 +2310,7 @@ namespace AdServer::CampaignSvcs
             impression_info.user_id : Commons::UserId(),
           impression_info.referrer,
           impression_info.pub_imp_revenue,
-          Commons::Optional<RevenueDecimal>(), // pub sys revenue (deprecated)
+          impression_info.pub_sys_revenue,
           impression_info.pub_imp_revenue_type == RT_SHARE ? 'P' : 'A',
           impression_info.verify_type == RVT_IMPRESSION ? 'T' : (
             impression_info.verify_type == RVT_NOTICE ? 'N' : 'C'),

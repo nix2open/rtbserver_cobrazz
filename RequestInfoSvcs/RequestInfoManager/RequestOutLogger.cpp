@@ -91,6 +91,23 @@ namespace AdServer::RequestInfoSvcs
         Generics::DMR_FLOOR);
     }
 
+    // SSP clearing stays on the auction price. pub_amount may be the unshaded basis.
+    RevenueDecimal
+    ssp_clearing_wire_of_(const RequestInfo& ri)
+    {
+      if (!ri.ssp_clearing.present())
+      {
+        return wire_pub_amount_of_(ri);
+      }
+
+      RevenueDecimal clearing = *ri.ssp_clearing;
+      if (ri.bid_cost != RevenueDecimal::ZERO && clearing > ri.bid_cost)
+      {
+        clearing = ri.bid_cost;
+      }
+      return clearing;
+    }
+
     LogProcessing::CreativeStatInnerKey
     make_creative_stat_inner_key(const RequestInfo& request_info)
     {
@@ -606,7 +623,7 @@ namespace AdServer::RequestInfoSvcs
     static RevenueDecimal
     actual_pub_payout_of_(const RequestInfo& ri)
     {
-      return wire_pub_amount_of_(ri);
+      return ssp_clearing_wire_of_(ri);
     }
 
     virtual void
@@ -2151,8 +2168,8 @@ namespace AdServer::RequestInfoSvcs
       /*throw(RequestActionProcessor::Exception)*/
     {
       const RevenueDecimal req_bid_cost = ri.bid_cost;
-      // After strip, rebuild wire; compare/log in the same scale as request bid_cost.
-      const RevenueDecimal imp_cost = wire_pub_amount_of_(ri);
+      // SSP clearing, same scale as request bid_cost.
+      const RevenueDecimal imp_cost = ssp_clearing_wire_of_(ri);
 
       if (req_bid_cost != imp_cost)
       {
@@ -2298,7 +2315,7 @@ namespace AdServer::RequestInfoSvcs
       /*throw(RequestActionProcessor::Exception)*/
     {
       const RevenueDecimal req_bid_cost = request_info.bid_cost;
-      const RevenueDecimal imp_cost = wire_pub_amount_of_(request_info);
+      const RevenueDecimal imp_cost = ssp_clearing_wire_of_(request_info);
 
       if (req_bid_cost != imp_cost)
       {
@@ -2761,10 +2778,10 @@ namespace AdServer::RequestInfoSvcs
             data.floor_cost = RevenueDecimal::div(
               RevenueDecimal::mul(info.pub_floor_cost, CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate, Generics::DDR_FLOOR);
-            // Wire SSP bid (unstrip after impression strip); may differ if win-capped.
+            // SSP clearing; may differ from pub_amount when BidPrice shaded the bid.
             data.actual_pub_payout = RevenueDecimal::div(
               RevenueDecimal::mul(
-                wire_pub_amount_of_(info), CPM_MULTILPIER, Generics::DMR_FLOOR),
+                ssp_clearing_wire_of_(info), CPM_MULTILPIER, Generics::DMR_FLOOR),
               info.pub_revenue.currency_rate,
               Generics::DDR_FLOOR);
             // Before BidCost: pub_payout × (1+coef), same CPM scale as bid_cost.
@@ -2786,7 +2803,19 @@ namespace AdServer::RequestInfoSvcs
             data.after_coef = RevenueDecimal::ZERO;
           }
 
-          data.win_price = info.pub_revenue.sys_impression(CPM_MULTILPIER);
+          if (info.ssp_clearing.present() &&
+            info.pub_revenue.currency_rate != RevenueDecimal::ZERO)
+          {
+            data.win_price = RevenueDecimal::div(
+              RevenueDecimal::mul(
+                ssp_clearing_wire_of_(info), CPM_MULTILPIER, Generics::DMR_FLOOR),
+              info.pub_revenue.currency_rate,
+              Generics::DDR_FLOOR);
+          }
+          else
+          {
+            data.win_price = info.pub_revenue.sys_impression(CPM_MULTILPIER);
+          }
 
           add_record(data);
         }

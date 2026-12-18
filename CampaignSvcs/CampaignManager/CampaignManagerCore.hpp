@@ -278,6 +278,7 @@ namespace AdServer::CampaignSvcs
       TrackCreativeArray creatives;
       unsigned long pub_imp_revenue_type = 0;
       RevenueDecimal pub_imp_revenue = RevenueDecimal::ZERO;
+      AdServer::Commons::Optional<RevenueDecimal> unshaded_pub_imp_revenue;
       unsigned long request_type = 0;
       unsigned long verify_type = 0;
       AdServer::Commons::UserId user_id;

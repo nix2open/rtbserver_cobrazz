@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iostream>
+#include <string>
 #include <string_view>
 
 #include <Commons/JsonFormatter.hpp>
@@ -83,7 +84,8 @@ namespace AdServer::Bidding
       const AdServer::Bidding::CampaignManager::AdSlotResult& ad_slot_result,
       bool need_escape,
       bool add_root_native,
-      SourceTraits::NativeAdsInstantiateType instantiate_type);
+      SourceTraits::NativeAdsInstantiateType instantiate_type,
+      const std::string& unshaded_op_cpm = std::string());
 
     void
     add_response_notice_(

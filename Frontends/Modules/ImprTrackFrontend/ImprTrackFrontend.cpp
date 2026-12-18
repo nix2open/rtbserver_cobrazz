@@ -34,7 +34,7 @@ namespace
 {
   struct ImprTrackFrontendConstrainTraits
   {
-    static const unsigned long MAX_NUMBER_PARAMS = 30;
+    static const unsigned long MAX_NUMBER_PARAMS = 40;
     static const unsigned long MAX_LENGTH_PARAM_NAME = 20;
     static const unsigned long MAX_LENGTH_PARAM_VALUE = 1024;
   };
@@ -422,6 +422,11 @@ namespace AdServer::ImprTrack
           verify_impression_info.set_pub_imp_revenue_type(request_info.pub_imp_revenue_type);
           verify_impression_info.mutable_pub_imp_revenue()->set_value(
             GrpcAlgs::pack_decimal(request_info.pub_imp_revenue));
+          if (request_info.unshaded_pub_imp_revenue.present())
+          {
+            verify_impression_info.mutable_unshaded_pub_imp_revenue()->set_value(
+              GrpcAlgs::pack_decimal(*request_info.unshaded_pub_imp_revenue));
+          }
           verify_impression_info.set_request_type(request_info.request_type);
           verify_impression_info.set_user_id(GrpcAlgs::pack_user_id(request_info.actual_user_id));
           verify_impression_info.set_referer(request_info.referer);

@@ -48,7 +48,14 @@ namespace AdServer::RequestInfoSvcs
     {
       operation_writer.pub_revenue_type() = impression_info.pub_revenue->revenue_type;
       operation_writer.pub_revenue() = impression_info.pub_revenue->impression.str();
-      operation_writer.pub_sys_revenue() = "0"; // unused on load
+      if (impression_info.ssp_clearing.present())
+      {
+        operation_writer.pub_sys_revenue() = impression_info.ssp_clearing->str();
+      }
+      else
+      {
+        operation_writer.pub_sys_revenue() = "";
+      }
     }
     else
     {

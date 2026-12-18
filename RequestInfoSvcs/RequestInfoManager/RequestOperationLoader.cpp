@@ -241,6 +241,11 @@ namespace AdServer::RequestInfoSvcs
         impression_info.pub_revenue = pub_revenue;
       }
 
+      if (op_reader.pub_sys_revenue()[0])
+      {
+        impression_info.ssp_clearing = RevenueDecimal(op_reader.pub_sys_revenue());
+      }
+
       co_await request_operation_processor_->co_process_impression(impression_info);
     }
     catch(const eh::Exception& ex)

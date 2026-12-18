@@ -333,6 +333,26 @@ namespace AdServer::RequestInfoSvcs
     request_info.pub_cost_coef = RevenueDecimal(request_reader.pub_cost_coef());
     request_info.at_flags = request_reader.at_flags();
     request_info.additional_info = request_reader.additional_info();
+
+    Commons::Optional<RevenueDecimal> ssp_clearing;
+    if (request_reader.notice_ssp_clearing()[0])
+    {
+      ssp_clearing = RevenueDecimal(request_reader.notice_ssp_clearing());
+    }
+    if (request_reader.impression_ssp_clearing()[0])
+    {
+      const RevenueDecimal impression_clearing =
+        RevenueDecimal(request_reader.impression_ssp_clearing());
+      if (ssp_clearing.present())
+      {
+        ssp_clearing = std::min(*ssp_clearing, impression_clearing);
+      }
+      else
+      {
+        ssp_clearing = impression_clearing;
+      }
+    }
+    request_info.ssp_clearing = ssp_clearing;
   }
 
   void
@@ -770,6 +790,26 @@ namespace AdServer::RequestInfoSvcs
       request_info->isp_revenue = res_isp_revenue;
 
       request_info->pub_comm_revenue.impression = res_pub_comm_revenue;
+
+      Commons::Optional<RevenueDecimal> ssp_clearing;
+      if (!request_writer.notice_ssp_clearing().empty())
+      {
+        ssp_clearing = RevenueDecimal(request_writer.notice_ssp_clearing());
+      }
+      if (!request_writer.impression_ssp_clearing().empty())
+      {
+        const RevenueDecimal impression_clearing =
+          RevenueDecimal(request_writer.impression_ssp_clearing());
+        if (ssp_clearing.present())
+        {
+          ssp_clearing = std::min(*ssp_clearing, impression_clearing);
+        }
+        else
+        {
+          ssp_clearing = impression_clearing;
+        }
+      }
+      request_info->ssp_clearing = ssp_clearing;
     }
   }
 
@@ -863,6 +903,15 @@ namespace AdServer::RequestInfoSvcs
       {
         request_writer.notice_imp_revenue().clear();
       }
+
+      if (impression_info.ssp_clearing.present())
+      {
+        request_writer.notice_ssp_clearing() = impression_info.ssp_clearing->str();
+      }
+      else
+      {
+        request_writer.notice_ssp_clearing().clear();
+      }
     }
     else
     {
@@ -880,6 +929,15 @@ namespace AdServer::RequestInfoSvcs
       else
       {
         request_writer.impression_imp_revenue().clear();
+      }
+
+      if (impression_info.ssp_clearing.present())
+      {
+        request_writer.impression_ssp_clearing() = impression_info.ssp_clearing->str();
+      }
+      else
+      {
+        request_writer.impression_ssp_clearing().clear();
       }
     }
 
@@ -1084,6 +1142,8 @@ namespace AdServer::RequestInfoSvcs
     request_writer.adv_commission() = "0";
     request_writer.pub_cost_coef() = "0";
     request_writer.at_flags() = 0;
+    request_writer.notice_ssp_clearing() = "";
+    request_writer.impression_ssp_clearing() = "";
 
     clear_action_fields(request_writer);
   }

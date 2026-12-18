@@ -43,6 +43,7 @@ namespace AdServer::ImprTrack
       // cost variants
       const String::SubString OPEN_SETTLE_PRICE("p");
       const String::SubString OPEN_SETTLE_PRICE2("p2");
+      const String::SubString OPEN_UNSHADED_PRICE("op");
       const String::SubString GOOGLE_SETTLE_PRICE("gp");
       const String::SubString OPENX_SETTLE_PRICE("oxp");
       const String::SubString LIVERAIL_SETTLE_PRICE("lrp");
@@ -353,6 +354,58 @@ namespace AdServer::ImprTrack
       uint64_t divider_;
     };
 
+    class OpenUnshadedPriceProcessor:
+      public FrontendCommons::RequestParamProcessor<RequestInfo>
+    {
+    public:
+      explicit
+      OpenUnshadedPriceProcessor(Logging::Logger* logger)
+        : logger_(ReferenceCounting::add_ref(logger))
+      {}
+
+      void
+      process(RequestInfo& request_info, const String::SubString& value)
+        const
+      {
+        try
+        {
+          CampaignSvcs::ExtRevenueDecimal ex_price(
+            Commons::extract_decimal<CampaignSvcs::ExtRevenueDecimal>(
+              value, Generics::DMR_ROUND, true));
+
+          if (ex_price < CampaignSvcs::ExtRevenueDecimal::ZERO)
+          {
+            Stream::Error ostr;
+            ostr << "Non correct unshaded price (negative)'" << value << "'";
+            logger_->log(ostr.str(),
+              Logging::Logger::NOTICE,
+              Aspect::IMPR_TRACK_FRONTEND,
+              "ADS-PROT-7700");
+            return;
+          }
+
+          ex_price = CampaignSvcs::ExtRevenueDecimal::div(
+            ex_price,
+            CampaignSvcs::ExtRevenueDecimal(false, 1000, 0));
+          ex_price.ceil(CampaignSvcs::RevenueDecimal::FRACTION_RANK);
+          request_info.unshaded_pub_imp_revenue =
+            CampaignSvcs::RevenueDecimal(ex_price.str());
+        }
+        catch(const eh::Exception& ex)
+        {
+          Stream::Error ostr;
+          ostr << "Non correct unshaded price '" << value << "': " << ex.what();
+          logger_->log(ostr.str(),
+            Logging::Logger::NOTICE,
+            Aspect::IMPR_TRACK_FRONTEND,
+            "ADS-PROT-7700");
+        }
+      }
+
+    private:
+      Logging::Logger_var logger_;
+    };
+
     class LiveRailPriceProcessor:
       public FrontendCommons::RequestParamProcessor<RequestInfo>
     {
@@ -547,6 +600,7 @@ namespace AdServer::ImprTrack
 
     add_processor_(false, true, Param::OPEN_SETTLE_PRICE, new OpenPriceProcessor(logger, 1000));
     add_processor_(false, true, Param::OPEN_SETTLE_PRICE2, new OpenPriceProcessor(logger, 1000000));
+    add_processor_(false, true, Param::OPEN_UNSHADED_PRICE, new OpenUnshadedPriceProcessor(logger));
     add_processor_(false, true, Param::LIVERAIL_SETTLE_PRICE, new LiveRailPriceProcessor(logger));
     add_processor_(false, true, Param::GOOGLE_SETTLE_PRICE,
       new FrontendCommons::StringParamProcessor<RequestInfo>(&RequestInfo::google_encoded_price));

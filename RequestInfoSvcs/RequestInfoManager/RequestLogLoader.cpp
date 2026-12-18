@@ -963,8 +963,7 @@ namespace AdServer::RequestInfoSvcs
       impression_info.user_id = req.user_id();
       impression_info.viewability = req.viewability();
 
-      // pub_sys_revenue not used
-      if (req.pub_revenue().present() /*&& req.pub_sys_revenue().present()*/)
+      if (req.pub_revenue().present())
       {
         ImpressionInfo::PubRevenue pub_revenue;
         pub_revenue.revenue_type = (
@@ -972,8 +971,12 @@ namespace AdServer::RequestInfoSvcs
           AdServer::CampaignSvcs::RT_SHARE :
           AdServer::CampaignSvcs::RT_ABSOLUTE);
         pub_revenue.impression = *req.pub_revenue();
-        // pub_revenue.sys_impression = *req.pub_sys_revenue();
         impression_info.pub_revenue = pub_revenue;
+      }
+
+      if (req.pub_sys_revenue().present())
+      {
+        impression_info.ssp_clearing = *req.pub_sys_revenue();
       }
 
       request_processor_->process_impression(impression_info);
@@ -1004,6 +1007,11 @@ namespace AdServer::RequestInfoSvcs
           AdServer::CampaignSvcs::RT_SHARE : AdServer::CampaignSvcs::RT_ABSOLUTE);
         pub_revenue.impression = *req.pub_revenue();
         impression_info.pub_revenue = pub_revenue;
+      }
+
+      if (req.pub_sys_revenue().present())
+      {
+        impression_info.ssp_clearing = *req.pub_sys_revenue();
       }
 
       co_await request_processor_->co_process_impression(impression_info);

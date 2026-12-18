@@ -63,6 +63,8 @@ namespace AdServer::ImprTrack
     AdServer::CampaignSvcs::AdRequestType request_type;
     AdServer::CampaignSvcs::RevenueType pub_imp_revenue_type;
     AdServer::CampaignSvcs::RevenueDecimal pub_imp_revenue;
+    AdServer::Commons::Optional<AdServer::CampaignSvcs::RevenueDecimal>
+      unshaded_pub_imp_revenue;
     unsigned long publisher_account_id;
     unsigned long publisher_site_id;
     unsigned long colo_id;

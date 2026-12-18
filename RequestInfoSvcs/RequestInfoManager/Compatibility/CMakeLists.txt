@@ -26,8 +26,16 @@ add_pst(RequestProfile_v364PST
   RequestProfile_v364.pst
   ${PST_DIRECTORY}/RequestInfoSvcs/RequestInfoManager/Compatibility)
 
+add_pst(RequestProfile_v365PST
+  RequestProfile_v365.pst
+  ${PST_DIRECTORY}/RequestInfoSvcs/RequestInfoManager/Compatibility)
+
 add_pst(RequestOperationImpressionProfile_v0PST
   RequestOperationImpressionProfile_v0.pst
+  ${PST_DIRECTORY}/RequestInfoSvcs/RequestInfoManager/Compatibility)
+
+add_pst(RequestOperationImpressionProfile_v331PST
+  RequestOperationImpressionProfile_v331.pst
   ${PST_DIRECTORY}/RequestInfoSvcs/RequestInfoManager/Compatibility)
 
 add_pst(PassbackProfile_v33PST
@@ -49,7 +57,9 @@ target_link_libraries(RequestInfoManagerCompatibility
     RequestProfile_v362PST
     RequestProfile_v363PST
     RequestProfile_v364PST
+    RequestProfile_v365PST
     RequestOperationImpressionProfile_v0PST
+    RequestOperationImpressionProfile_v331PST
     RequestProfilePST
     RequestOperationProfilePST
 )

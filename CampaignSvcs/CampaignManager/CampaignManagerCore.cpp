@@ -3948,14 +3948,24 @@ namespace AdServer::CampaignSvcs
 
     RevenueDecimal pub_first_slot_revenue;
     RevenueDecimal pub_non_first_slot_revenue;
+    RevenueDecimal sys_first_slot_revenue;
+    RevenueDecimal sys_non_first_slot_revenue;
+    const bool log_ssp_clearing =
+      pub_imp_revenue_type == RT_ABSOLUTE &&
+      impression_info.unshaded_pub_imp_revenue.present() &&
+      static_cast<AdRequestType>(impression_info.request_type) != AR_NORMAL;
 
     if (pub_imp_revenue_type == RT_ABSOLUTE)
     {
       RevenueDecimal pub_imp_revenue = RevenueDecimal::ZERO;
+      RevenueDecimal sys_imp_revenue = RevenueDecimal::ZERO;
 
       if (static_cast<AdRequestType>(impression_info.request_type) != AR_NORMAL)
       {
-        pub_imp_revenue = impression_info.pub_imp_revenue;
+        pub_imp_revenue = log_ssp_clearing ?
+          *impression_info.unshaded_pub_imp_revenue :
+          impression_info.pub_imp_revenue;
+        sys_imp_revenue = impression_info.pub_imp_revenue;
       }
 
       RevenueDecimal pub_slot_imp_revenue_reminder;
@@ -3965,6 +3975,14 @@ namespace AdServer::CampaignSvcs
         pub_slot_imp_revenue_reminder);
       pub_first_slot_revenue = pub_slot_imp_revenue + pub_slot_imp_revenue_reminder;
       pub_non_first_slot_revenue = pub_slot_imp_revenue;
+
+      RevenueDecimal sys_slot_imp_revenue_reminder;
+      RevenueDecimal sys_slot_imp_revenue = RevenueDecimal::div(
+        sys_imp_revenue,
+        RevenueDecimal(false, impression_info.creatives.size(), 0ul),
+        sys_slot_imp_revenue_reminder);
+      sys_first_slot_revenue = sys_slot_imp_revenue + sys_slot_imp_revenue_reminder;
+      sys_non_first_slot_revenue = sys_slot_imp_revenue;
     }
     else if (pub_imp_revenue_type == RT_SHARE)
     {
@@ -4002,10 +4020,16 @@ namespace AdServer::CampaignSvcs
         try
         {
           Commons::Optional<RevenueDecimal> pub_imp_revenue;
+          Commons::Optional<RevenueDecimal> pub_sys_revenue;
 
           if (pub_imp_revenue_type != RT_NONE)
           {
             pub_imp_revenue = (i == 0 ? pub_first_slot_revenue : pub_non_first_slot_revenue);
+          }
+
+          if (log_ssp_clearing)
+          {
+            pub_sys_revenue = (i == 0 ? sys_first_slot_revenue : sys_non_first_slot_revenue);
           }
 
           campaign_manager_logger_->process_impression(
@@ -4021,7 +4045,8 @@ namespace AdServer::CampaignSvcs
               impression_info.user_id,
               impression_info.referer.c_str(),
               impression_info.viewability,
-              String::SubString(impression_info.action_name)));
+              String::SubString(impression_info.action_name),
+              pub_sys_revenue));
         }
         catch (const eh::Exception& e)
         {
